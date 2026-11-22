@@ -90,12 +90,42 @@
             student: { title: "CONVOCATION", subtitle: "DIPLÔME NATIONAL DU BREVET", intro: "Vous êtes convoqué(e) pour passer les épreuves écrites du Diplôme National du Brevet (Session Blanche) aux horaires indiqués ci-dessous :", consignes: "- Veuillez vous présenter 15 minutes avant le début de chaque épreuve.\n- Une pièce d'identité avec photo est obligatoire pour l'accès en salle.\n- Les téléphones portables et montres connectées sont strictement interdits.\n- Le matériel (stylos, règle, calculatrice mode examen) est sous la responsabilité du candidat." },
             surveillant: { title: "CONVOCATION DE SURVEILLANCE", subtitle: "DIPLÔME NATIONAL DU BREVET", intro: "Vous êtes convoqué(e) pour assurer la surveillance des épreuves de la session.", consignes: "- Merci de vous présenter en salle 15 minutes avant le début de votre créneau.\n- Vérifier l'identité des candidats et s'assurer du bon placement.\n- Faire émarger les candidats présents (vérifier les Tiers Temps).\n- Aucune sortie de candidat autorisée avant la première heure d'épreuve." },
             corridor: { title: "CONVOCATION SURVEILLANCE COULOIR", subtitle: "DIPLÔME NATIONAL DU BREVET", intro: "Vous êtes convoqué(e) pour assurer la surveillance des couloirs pendant le déroulement des épreuves.", consignes: "- Veiller au silence absolu dans les couloirs.\n- Accompagner les élèves se rendant aux toilettes.\n- Signaler toute anomalie ou tentative de fraude au secrétariat d'examen." },
-            verifier: { title: "CONVOCATION VÉRIFICATEUR DE SUJET", subtitle: "DIPLÔME NATIONAL DU BREVET", intro: "Vous êtes désigné(e) en tant que vérificateur(rice) de sujet dans la salle indiquée.", consignes: "- Se présenter en salle 10 min avant le début de l'épreuve.\n- Vérifier la conformité du sujet distribué avec la matière prévue.\n- Informer immédiatement le secrétariat en cas d'erreur de tirage." },
-            reserve: { title: "CONVOCATION PERSONNEL DE RÉSERVE", subtitle: "DIPLÔME NATIONAL DU BREVET", intro: "Vous êtes désigné(e) en tant que personnel de réserve. Merci de vous présenter dans la salle indiquée.", consignes: "- Se présenter en salle 15 min avant le début de l'épreuve.\n- Rester à disposition au moins pendant la première heure de l'épreuve.\n- Vous pourrez être sollicité(e) pour un remplacement immédiat." },
+            verifier: { title: "CONVOCATION VÉRIFICATEUR DE SUJET", subtitle: "DIPLÔME NATIONAL DU BREVET", intro: "Vous êtes désigné(e) en tant que vérificateur(rice) de sujet au secrétariat d'examen.", consignes: "- Se présenter au secrétariat d'examen 10 min avant le début de l'épreuve.\n- Vérifier la conformité du sujet distribué avec la matière prévue.\n- Informer immédiatement le secrétariat en cas d'erreur de tirage." },
+            reserve: { title: "CONVOCATION PERSONNEL DE RÉSERVE", subtitle: "DIPLÔME NATIONAL DU BREVET", intro: "Vous êtes désigné(e) en tant que personnel de réserve. Merci de vous présenter au secrétariat d'examen.", consignes: "- Se présenter au secrétariat d'examen 15 min avant le début de l'épreuve.\n- Rester à disposition au moins pendant la première heure de l'épreuve.\n- Vous pourrez être sollicité(e) pour un remplacement immédiat." },
             aesh: { title: "CONVOCATION ACCOMPAGNANT (AESH)", subtitle: "DIPLÔME NATIONAL DU BREVET", intro: "Vous êtes convoqué(e) pour l'accompagnement des élèves suivants." },
             aideHumaine: { title: "CONVOCATION AIDE HUMAINE", subtitle: "DIPLÔME NATIONAL DU BREVET", intro: "Vous êtes convoqué(e) pour apporter une aide humaine (accompagnement spécifique selon PAI/PAP/PPS) lors des épreuves suivantes :", consignes: "- Merci de vous présenter en salle 15 minutes avant le début de chaque épreuve.\n- Veiller au respect strict des aménagements prescrits pour le candidat." },
             secretariat: { title: "ORDRE DE MISSION - SECRÉTARIAT", subtitle: "DIPLÔME NATIONAL DU BREVET", intro: "Vous êtes désigné(e) pour assurer le secrétariat à l'issue des épreuves suivantes :", missions: "- Réceptionner et vérifier les paquets de copies.\n- Contrôler les listes d'émargement.\n- Préparer les lots pour la correction." },
             recapMissions: { title: "CONVOCATION RÉCAPITULATIVE", subtitle: "DIPLÔME NATIONAL DU BREVET", intro: "Vous trouverez ci-dessous le récapitulatif de toutes vos missions pour la session (Surveillance, Couloirs, Réserve, Secrétariat, Correction).", consignes: "- Merci de vous présenter 15 minutes avant le début de chaque mission.\n- En cas d'absence, prévenir l'administration immédiatement." }
+        };
+
+        // Helper : retourne la salle du secrétariat d'examen pour une épreuve donnée
+        const getSecretariatRoomForSubject = (subjectId, allRooms = [], secretariatAssignments = {}) => {
+            const assign = subjectId ? secretariatAssignments[subjectId] : null;
+            if (assign && assign.roomId) {
+                const found = allRooms.find(r => String(r.id) === String(assign.roomId));
+                if (found) return found;
+            }
+            const dedicated = allRooms.find(r => r.isSecretariat);
+            if (dedicated) return dedicated;
+            return { id: 'secretariat', name: "Secrétariat d'examen" };
+        };
+
+        // Helper : récupère les identifiants des enseignants affectés (vérificateurs ou réserve) sur une épreuve
+        const getSubjectMissionTeacherIds = (assignmentsMap, subjectId, allRooms = [], secretariatAssignments = {}) => {
+            const ids = new Set();
+            const secRoom = getSecretariatRoomForSubject(subjectId, allRooms, secretariatAssignments);
+            const candidateKeys = new Set([
+                `${subjectId}-secretariat`,
+                `${subjectId}-${secRoom.id}`
+            ]);
+            Object.entries(assignmentsMap || {}).forEach(([key, list]) => {
+                if (key.startsWith(`${subjectId}-`) && Array.isArray(list)) {
+                    if (candidateKeys.has(key) || list.length > 0) {
+                        list.forEach(tid => { if (tid) ids.add(tid); });
+                    }
+                }
+            });
+            return Array.from(ids);
         };
 
         // Helper : retourne l'intitulé d'une épreuve pour la correction (remplace "Sciences" par les disciplines scientifiques retenues)
@@ -363,6 +393,72 @@
             );
         };
 
+        // Détecte les enseignants affectés simultanément à plusieurs missions sur une même épreuve
+        const detectSubjectConflicts = (subject, rooms, teachers, students, surveillanceAssignments, customSurveillanceSlots, surveillanceMode, corridorAssignments, verifierAssignments, reserveAssignments, secretariatAssignments, allRooms = []) => {
+            if (!subject) return [];
+            const teacherTasks = {};
+            const addTask = (tid, label, startMin = null, endMin = null) => {
+                if (!tid) return;
+                if (!teacherTasks[tid]) teacherTasks[tid] = [];
+                teacherTasks[tid].push({ label, startMin, endMin });
+            };
+
+            const examRange = parseTimeRange(subject.time);
+            const examStart = timeToMinutes(examRange.start);
+            const examEnd = timeToMinutes(examRange.end);
+            const secRoom = getSecretariatRoomForSubject(subject.id, allRooms.length > 0 ? allRooms : rooms, secretariatAssignments);
+
+            rooms.forEach(room => {
+                const slots = getEffectiveRoomSlots(subject, room, students, surveillanceMode, customSurveillanceSlots);
+                slots.forEach((slot, idx) => {
+                    const key = `${subject.id}-${room.id}-${idx}`;
+                    const ids = surveillanceAssignments[key] || [];
+                    const sMin = timeToMinutes(slot.start);
+                    const eMin = timeToMinutes(slot.end);
+                    ids.forEach(tid => addTask(tid, `Salle ${room.name} (${slot.label})`, sMin, eMin));
+                });
+            });
+
+            const uniqueCorridors = [...new Set(rooms.map(r => r.corridor).filter(c => c && c.trim() !== ''))];
+            uniqueCorridors.forEach(corridor => {
+                const ids = corridorAssignments[`${subject.id}-${corridor}`] || [];
+                ids.forEach(tid => addTask(tid, `Couloir ${corridor}`, examStart, examEnd));
+            });
+
+            getSubjectMissionTeacherIds(verifierAssignments, subject.id, allRooms.length > 0 ? allRooms : rooms, secretariatAssignments)
+                .forEach(tid => addTask(tid, `Vérificateur (${secRoom.name})`, examStart, examEnd));
+
+            getSubjectMissionTeacherIds(reserveAssignments, subject.id, allRooms.length > 0 ? allRooms : rooms, secretariatAssignments)
+                .forEach(tid => addTask(tid, `Réserve (${secRoom.name})`, examStart, examEnd));
+
+            const secAssign = secretariatAssignments[subject.id];
+            if (secAssign && secAssign.teacherIds) {
+                secAssign.teacherIds.forEach(tid => addTask(tid, `Secrétariat`, examStart, examEnd));
+            }
+
+            const conflicts = [];
+            Object.entries(teacherTasks).forEach(([tid, tasks]) => {
+                if (tasks.length < 2) return;
+                let hasOverlap = false;
+                for (let i = 0; i < tasks.length; i++) {
+                    for (let j = i + 1; j < tasks.length; j++) {
+                        const a = tasks[i], b = tasks[j];
+                        if (a.startMin !== null && b.startMin !== null) {
+                            if (a.startMin < b.endMin && b.startMin < a.endMin) hasOverlap = true;
+                        } else {
+                            hasOverlap = true;
+                        }
+                    }
+                }
+                if (hasOverlap) {
+                    const t = teachers.find(tea => tea.id === tid);
+                    const name = t ? `${t.civ} ${t.lastname} ${t.firstname}` : tid;
+                    conflicts.push({ teacherId: tid, teacherName: name, missions: tasks.map(x => x.label) });
+                }
+            });
+            return conflicts;
+        };
+
         const SecretariatPanel = ({ subjects, rooms, teachers, assignments, onAssignmentChange, secretariatMode, setSecretariatMode, secretariatTextBlanc, setSecretariatTextBlanc, secretariatTextFinal, setSecretariatTextFinal }) => {
             const [selectedSubjectId, setSelectedSubjectId] = useState(subjects[0]?.id || null);
             const currentSubject = subjects.find(s => s.id === parseInt(selectedSubjectId));
@@ -370,6 +466,7 @@
 
             const handleRoomChange = (e) => { if (!currentSubject) return; onAssignmentChange(currentSubject.id, { ...currentAssignment, roomId: e.target.value }); };
             const toggleTeacher = (tId) => { if (!currentSubject) return; const currentIds = currentAssignment.teacherIds || []; const newIds = currentIds.includes(tId) ? currentIds.filter(id => id !== tId) : [...currentIds, tId]; onAssignmentChange(currentSubject.id, { ...currentAssignment, teacherIds: newIds }); };
+            const clearAllTeachers = () => { if (!currentSubject) return; onAssignmentChange(currentSubject.id, { ...currentAssignment, teacherIds: [] }); };
             const sortedTeachers = [...teachers].sort((a,b) => a.lastname.localeCompare(b.lastname));
 
             return (
@@ -405,7 +502,19 @@
                                 {currentSubject ? (
                                     <div className="space-y-6">
                                         <div><h4 className="font-bold text-slate-700 mb-1">1. Salle du Secrétariat</h4><p className="text-xs text-slate-500 mb-2">Lieu de retour des copies et d'émargement final.</p><select value={currentAssignment.roomId} onChange={handleRoomChange} className="w-full p-2 border border-slate-300 rounded focus:ring-2 focus:ring-purple-200 outline-none"><option value="">-- Sélectionner une salle --</option>{rooms.map(r => <option key={r.id} value={r.id}>{r.name} ({r.capacity} pl.)</option>)}</select></div>
-                                        <div><h4 className="font-bold text-slate-700 mb-1">2. Personnels affectés</h4><p className="text-xs text-slate-500 mb-2">Sélectionnez les professeurs chargés du secrétariat (La convocation inclura les horaires de cette épreuve).</p><div className="bg-white border border-slate-300 rounded h-60 overflow-y-auto p-2 grid grid-cols-1 sm:grid-cols-2 gap-2">{sortedTeachers.map(t => (<label key={t.id} className={`flex items-center space-x-2 p-2 rounded cursor-pointer hover:bg-purple-50 border transition-colors ${currentAssignment.teacherIds?.includes(t.id) ? 'bg-purple-50 border-purple-200' : 'border-transparent'}`}><input type="checkbox" checked={currentAssignment.teacherIds?.includes(t.id) || false} onChange={() => toggleTeacher(t.id)} className="rounded text-purple-600 focus:ring-purple-500" /><span className="text-sm truncate">{t.lastname} {t.firstname}</span></label>))}</div><div className="mt-2 text-right text-xs text-slate-500">{currentAssignment.teacherIds?.length || 0} personnel(s) sélectionné(s).</div></div>
+                                        <div>
+                                            <div className="flex items-center justify-between mb-1">
+                                                <h4 className="font-bold text-slate-700">2. Personnels affectés</h4>
+                                                {(currentAssignment.teacherIds?.length || 0) > 0 && (
+                                                    <button type="button" onClick={clearAllTeachers} className="text-xs px-2.5 py-1 rounded border border-purple-200 bg-white text-purple-700 hover:bg-purple-50 font-medium transition-colors flex items-center gap-1">
+                                                        <RotateCcw className="w-3 h-3" /> Tout décocher
+                                                    </button>
+                                                )}
+                                            </div>
+                                            <p className="text-xs text-slate-500 mb-2">Sélectionnez les professeurs chargés du secrétariat (La convocation inclura les horaires de cette épreuve).</p>
+                                            <div className="bg-white border border-slate-300 rounded h-60 overflow-y-auto p-2 grid grid-cols-1 sm:grid-cols-2 gap-2">{sortedTeachers.map(t => (<label key={t.id} className={`flex items-center space-x-2 p-2 rounded cursor-pointer hover:bg-purple-50 border transition-colors ${currentAssignment.teacherIds?.includes(t.id) ? 'bg-purple-50 border-purple-200' : 'border-transparent'}`}><input type="checkbox" checked={currentAssignment.teacherIds?.includes(t.id) || false} onChange={() => toggleTeacher(t.id)} className="rounded text-purple-600 focus:ring-purple-500" /><span className="text-sm truncate">{t.lastname} {t.firstname}</span></label>))}</div>
+                                            <div className="mt-2 text-right text-xs text-slate-500">{currentAssignment.teacherIds?.length || 0} personnel(s) sélectionné(s).</div>
+                                        </div>
                                     </div>
                                 ) : (<div className="text-center text-slate-400 py-10 italic">Sélectionnez une épreuve</div>)}
                             </div>
@@ -415,9 +524,13 @@
             );
         };
 
-        const SurveillancePanel = ({ subjects, rooms, teachers, students, assignments, onAssignmentChange, customSlots, onCustomSlotsChange, onDeleteSlotAssignment, schoolConfig, mode, setMode }) => {
+        const SurveillancePanel = ({ subjects, rooms, allRooms = [], teachers, students, assignments, onAssignmentChange, customSlots, onCustomSlotsChange, onDeleteSlotAssignment, schoolConfig, mode, setMode, corridorAssignments = {}, verifierAssignments = {}, reserveAssignments = {}, secretariatAssignments = {} }) => {
             const [selectedSubjectId, setSelectedSubjectId] = useState(subjects[0]?.id || null);
             const currentSubject = subjects.find(s => s.id === parseInt(selectedSubjectId));
+            const currentConflicts = useMemo(() => detectSubjectConflicts(
+                currentSubject, rooms, teachers, students, assignments, customSlots, mode,
+                corridorAssignments, verifierAssignments, reserveAssignments, secretariatAssignments, allRooms
+            ), [currentSubject, rooms, teachers, students, assignments, customSlots, mode, corridorAssignments, verifierAssignments, reserveAssignments, secretariatAssignments, allRooms]);
 
             const exportSurveillancePDF = () => { if(!currentSubject) return; const { jsPDF } = window.jspdf; const doc = new jsPDF(); generateSubjectPage(doc, currentSubject); doc.save(`surveillance_${currentSubject.name}.pdf`); };
             const exportGlobalSurveillancePDF = () => { 
@@ -536,6 +649,19 @@
                                 {currentSubject ? (
                                     <div className="space-y-3">
                                         <h4 className="font-bold text-slate-700 mb-2">Affectations pour {currentSubject.name}</h4>
+                                        {currentConflicts.length > 0 && (
+                                            <div className="bg-rose-50 border border-rose-200 rounded-lg p-3 mb-3 text-xs text-rose-800 space-y-1">
+                                                <div className="font-bold flex items-center text-rose-700">
+                                                    <AlertCircle className="w-4 h-4 mr-1.5 shrink-0" />
+                                                    Conflit(s) d'affectation détecté(s) sur cette épreuve :
+                                                </div>
+                                                <ul className="list-disc pl-5 space-y-0.5">
+                                                    {currentConflicts.map(c => (
+                                                        <li key={c.teacherId}><strong>{c.teacherName}</strong> : {c.missions.join(' + ')}</li>
+                                                    ))}
+                                                </ul>
+                                            </div>
+                                        )}
                                         <p className="text-xs text-slate-500 mb-4 bg-blue-50 p-2 rounded border border-blue-100">ℹ️ Vous pouvez ajuster les heures de début/fin de chaque créneau ou ajouter/supprimer des créneaux par salle selon l'EDT réel des professeurs, sans modifier les horaires généraux de l'épreuve.</p>
                                         {rooms.map(room => {
                                             const hasTT = students.some(s => s.roomId === room.id && s.isTT);
@@ -602,11 +728,18 @@
             );
         };
 
-        const AnnexesPanel = ({ subjects, rooms, teachers, corridorAssignments, verifierAssignments, reserveAssignments, onCorridorChange, onVerifierChange, onReserveChange }) => {
+        const AnnexesPanel = ({ subjects, rooms, allRooms = [], teachers, students = [], surveillanceAssignments = {}, customSurveillanceSlots = {}, surveillanceMode = 'with_rotation', secretariatAssignments = {}, corridorAssignments, verifierAssignments, reserveAssignments, onCorridorChange, onVerifierChange, onReserveChange, onClearSubjectVerifiers, onClearSubjectReserves }) => {
             const [selectedSubjectId, setSelectedSubjectId] = useState(subjects[0]?.id || null);
             const currentSubject = subjects.find(s => s.id === parseInt(selectedSubjectId));
             const uniqueCorridors = [...new Set(rooms.map(r => r.corridor).filter(c => c && c.trim() !== ''))].sort();
             const sortedTeachers = [...teachers].sort((a,b) => a.lastname.localeCompare(b.lastname));
+            const secretariatRoom = useMemo(() => getSecretariatRoomForSubject(currentSubject?.id, allRooms.length > 0 ? allRooms : rooms, secretariatAssignments), [currentSubject, allRooms, rooms, secretariatAssignments]);
+            const verifierIds = useMemo(() => currentSubject ? getSubjectMissionTeacherIds(verifierAssignments, currentSubject.id, allRooms.length > 0 ? allRooms : rooms, secretariatAssignments) : [], [verifierAssignments, currentSubject, allRooms, rooms, secretariatAssignments]);
+            const reserveIds = useMemo(() => currentSubject ? getSubjectMissionTeacherIds(reserveAssignments, currentSubject.id, allRooms.length > 0 ? allRooms : rooms, secretariatAssignments) : [], [reserveAssignments, currentSubject, allRooms, rooms, secretariatAssignments]);
+            const currentConflicts = useMemo(() => detectSubjectConflicts(
+                currentSubject, rooms, teachers, students, surveillanceAssignments, customSurveillanceSlots, surveillanceMode,
+                corridorAssignments, verifierAssignments, reserveAssignments, secretariatAssignments, allRooms
+            ), [currentSubject, rooms, teachers, students, surveillanceAssignments, customSurveillanceSlots, surveillanceMode, corridorAssignments, verifierAssignments, reserveAssignments, secretariatAssignments, allRooms]);
 
             return (
                 <div className="space-y-6 animate-fade-in">
@@ -621,8 +754,28 @@
                             <div className="w-full md:w-2/3 space-y-6">
                                 {currentSubject ? (
                                     <>
+                                        {currentConflicts.length > 0 && (
+                                            <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 text-xs text-rose-800 space-y-1">
+                                                <div className="font-bold flex items-center text-rose-700 text-sm">
+                                                    <AlertCircle className="w-4 h-4 mr-1.5 shrink-0" />
+                                                    Alerte cumul de missions sur {currentSubject.name} :
+                                                </div>
+                                                <ul className="list-disc pl-5 space-y-0.5">
+                                                    {currentConflicts.map(c => (
+                                                        <li key={c.teacherId}><strong>{c.teacherName}</strong> : {c.missions.join(' + ')}</li>
+                                                    ))}
+                                                </ul>
+                                            </div>
+                                        )}
                                         <div className="bg-slate-50 rounded-xl border border-slate-200 p-6">
-                                            <h4 className="font-bold text-slate-700 mb-4 flex items-center"><Eye className="w-5 h-5 mr-2 text-pink-500"/> Surveillants de couloir</h4>
+                                            <div className="flex items-center justify-between mb-4">
+                                                <h4 className="font-bold text-slate-700 flex items-center"><Eye className="w-5 h-5 mr-2 text-pink-500"/> Surveillants de couloir</h4>
+                                                {uniqueCorridors.some(c => (corridorAssignments[`${currentSubject.id}-${c}`] || []).length > 0) && (
+                                                    <button type="button" onClick={() => uniqueCorridors.forEach(c => onCorridorChange(`${currentSubject.id}-${c}`, []))} className="text-xs px-2.5 py-1 rounded border border-pink-200 bg-white text-pink-700 hover:bg-pink-50 font-medium transition-colors flex items-center gap-1">
+                                                        <RotateCcw className="w-3 h-3" /> Tout décocher
+                                                    </button>
+                                                )}
+                                            </div>
                                             <p className="text-xs text-slate-500 mb-4 bg-white p-2 rounded border border-slate-200">Ils veillent dans les couloirs pendant toute la durée de l'épreuve ({currentSubject.time}).</p>
                                             {uniqueCorridors.length === 0 ? (
                                                 <div className="text-sm text-amber-600 bg-amber-50 p-3 rounded border border-amber-200 flex items-center"><AlertCircle className="w-4 h-4 mr-2" />Veuillez d'abord attribuer des "Couloirs" (ou Bâtiments) à vos salles dans l'onglet Import/Salles.</div>
@@ -632,7 +785,9 @@
                                                         const assignKey = `${currentSubject.id}-${corridor}`; const currentIds = corridorAssignments[assignKey] || [];
                                                         return (
                                                             <div key={corridor} className="border border-slate-200 rounded-lg bg-white p-4 shadow-sm">
-                                                                <div className="font-bold text-slate-800 mb-3 border-b border-slate-100 pb-2">Secteur / Couloir : {corridor}</div>
+                                                                <div className="font-bold text-slate-800 mb-3 border-b border-slate-100 pb-2">
+                                                                    Secteur / Couloir : {corridor}
+                                                                </div>
                                                                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                                                                     {sortedTeachers.map(t => (<label key={t.id} className={`flex items-center space-x-2 p-1.5 rounded cursor-pointer hover:bg-pink-50 border transition-colors ${currentIds.includes(t.id) ? 'bg-pink-50 border-pink-200' : 'border-transparent'}`}><input type="checkbox" checked={currentIds.includes(t.id)} onChange={() => { const newIds = currentIds.includes(t.id) ? currentIds.filter(id => id !== t.id) : [...currentIds, t.id]; onCorridorChange(assignKey, newIds); }} className="rounded text-pink-600 focus:ring-pink-500" /><span className="text-xs truncate">{t.lastname} {t.firstname.charAt(0)}.</span></label>))}
                                                                 </div>
@@ -643,37 +798,43 @@
                                             )}
                                         </div>
                                         <div className="bg-slate-50 rounded-xl border border-slate-200 p-6">
-                                            <h4 className="font-bold text-slate-700 mb-4 flex items-center"><Shield className="w-5 h-5 mr-2 text-emerald-500"/> Vérificateurs de sujet</h4>
-                                            <p className="text-xs text-slate-500 mb-4 bg-white p-2 rounded border border-slate-200">Ils sont affectés dans une salle spécifique au moment de l'épreuve.</p>
-                                            <div className="space-y-4 max-h-[400px] overflow-y-auto pr-2">
-                                                {rooms.map(room => {
-                                                    const assignKey = `${currentSubject.id}-${room.id}`; const currentIds = verifierAssignments[assignKey] || [];
-                                                    return (
-                                                        <div key={`verif-${room.id}`} className="border border-slate-200 rounded-lg bg-white p-4 shadow-sm">
-                                                            <div className="font-bold text-slate-800 mb-3 border-b border-slate-100 pb-2">Salle : {room.name}</div>
-                                                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                                                                {sortedTeachers.map(t => (<label key={`verif-${t.id}`} className={`flex items-center space-x-2 p-1.5 rounded cursor-pointer hover:bg-emerald-50 border transition-colors ${currentIds.includes(t.id) ? 'bg-emerald-50 border-emerald-200' : 'border-transparent'}`}><input type="checkbox" checked={currentIds.includes(t.id)} onChange={() => { const newIds = currentIds.includes(t.id) ? currentIds.filter(id => id !== t.id) : [...currentIds, t.id]; onVerifierChange(assignKey, newIds); }} className="rounded text-emerald-600 focus:ring-emerald-500" /><span className="text-xs truncate">{t.lastname} {t.firstname.charAt(0)}.</span></label>))}
-                                                            </div>
-                                                        </div>
-                                                    )
-                                                })}
+                                            <div className="flex items-center justify-between mb-4">
+                                                <h4 className="font-bold text-slate-700 flex items-center"><Shield className="w-5 h-5 mr-2 text-emerald-500"/> Vérificateurs de sujet</h4>
+                                                {verifierIds.length > 0 && (
+                                                    <button type="button" onClick={() => onClearSubjectVerifiers(currentSubject.id)} className="text-xs px-2.5 py-1 rounded border border-emerald-200 bg-white text-emerald-700 hover:bg-emerald-50 font-medium transition-colors flex items-center gap-1">
+                                                        <RotateCcw className="w-3 h-3" /> Tout décocher
+                                                    </button>
+                                                )}
+                                            </div>
+                                            <p className="text-xs text-slate-500 mb-4 bg-white p-2 rounded border border-slate-200">Ils sont affectés dans la salle du secrétariat d'examen ({secretariatRoom.name}) au moment de l'épreuve.</p>
+                                            <div className="border border-slate-200 rounded-lg bg-white p-4 shadow-sm">
+                                                <div className="font-bold text-slate-800 mb-3 border-b border-slate-100 pb-2 flex items-center justify-between">
+                                                    <span>Lieu : {secretariatRoom.name}</span>
+                                                    <span className="text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">Secrétariat d'examen</span>
+                                                </div>
+                                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                                                    {sortedTeachers.map(t => (<label key={`verif-${t.id}`} className={`flex items-center space-x-2 p-1.5 rounded cursor-pointer hover:bg-emerald-50 border transition-colors ${verifierIds.includes(t.id) ? 'bg-emerald-50 border-emerald-200' : 'border-transparent'}`}><input type="checkbox" checked={verifierIds.includes(t.id)} onChange={() => { const newIds = verifierIds.includes(t.id) ? verifierIds.filter(id => id !== t.id) : [...verifierIds, t.id]; onVerifierChange(currentSubject.id, newIds); }} className="rounded text-emerald-600 focus:ring-emerald-500" /><span className="text-xs truncate">{t.lastname} {t.firstname.charAt(0)}.</span></label>))}
+                                                </div>
                                             </div>
                                         </div>
                                         <div className="bg-slate-50 rounded-xl border border-slate-200 p-6">
-                                            <h4 className="font-bold text-slate-700 mb-4 flex items-center"><Clock className="w-5 h-5 mr-2 text-amber-500"/> Personnels de Réserve</h4>
-                                            <p className="text-xs text-slate-500 mb-4 bg-white p-2 rounded border border-slate-200">Sélectionnez les professeurs de réserve pour cette épreuve et affectez-les à une salle (ex: Salle des professeurs ou Permanence).</p>
-                                            <div className="space-y-4 max-h-[400px] overflow-y-auto pr-2">
-                                                {rooms.map(room => {
-                                                    const assignKey = `${currentSubject.id}-${room.id}`; const currentIds = reserveAssignments[assignKey] || [];
-                                                    return (
-                                                        <div key={`res-${room.id}`} className="border border-slate-200 rounded-lg bg-white p-4 shadow-sm">
-                                                            <div className="font-bold text-slate-800 mb-3 border-b border-slate-100 pb-2">Salle d'attente : {room.name}</div>
-                                                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                                                                {sortedTeachers.map(t => (<label key={`res-${t.id}`} className={`flex items-center space-x-2 p-1.5 rounded cursor-pointer hover:bg-amber-50 border transition-colors ${currentIds.includes(t.id) ? 'bg-amber-50 border-amber-200' : 'border-transparent'}`}><input type="checkbox" checked={currentIds.includes(t.id)} onChange={() => { const newIds = currentIds.includes(t.id) ? currentIds.filter(id => id !== t.id) : [...currentIds, t.id]; onReserveChange(assignKey, newIds); }} className="rounded text-amber-600 focus:ring-amber-500" /><span className="text-xs truncate">{t.lastname} {t.firstname.charAt(0)}.</span></label>))}
-                                                            </div>
-                                                        </div>
-                                                    )
-                                                })}
+                                            <div className="flex items-center justify-between mb-4">
+                                                <h4 className="font-bold text-slate-700 flex items-center"><Clock className="w-5 h-5 mr-2 text-amber-500"/> Personnels de Réserve</h4>
+                                                {reserveIds.length > 0 && (
+                                                    <button type="button" onClick={() => onClearSubjectReserves(currentSubject.id)} className="text-xs px-2.5 py-1 rounded border border-amber-200 bg-white text-amber-700 hover:bg-amber-50 font-medium transition-colors flex items-center gap-1">
+                                                        <RotateCcw className="w-3 h-3" /> Tout décocher
+                                                    </button>
+                                                )}
+                                            </div>
+                                            <p className="text-xs text-slate-500 mb-4 bg-white p-2 rounded border border-slate-200">Sélectionnez les professeurs de réserve pour cette épreuve : ils se présentent dans la salle du secrétariat d'examen ({secretariatRoom.name}).</p>
+                                            <div className="border border-slate-200 rounded-lg bg-white p-4 shadow-sm">
+                                                <div className="font-bold text-slate-800 mb-3 border-b border-slate-100 pb-2 flex items-center justify-between">
+                                                    <span>Salle d'attente : {secretariatRoom.name}</span>
+                                                    <span className="text-[11px] font-medium text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">Secrétariat d'examen</span>
+                                                </div>
+                                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                                                    {sortedTeachers.map(t => (<label key={`res-${t.id}`} className={`flex items-center space-x-2 p-1.5 rounded cursor-pointer hover:bg-amber-50 border transition-colors ${reserveIds.includes(t.id) ? 'bg-amber-50 border-amber-200' : 'border-transparent'}`}><input type="checkbox" checked={reserveIds.includes(t.id)} onChange={() => { const newIds = reserveIds.includes(t.id) ? reserveIds.filter(id => id !== t.id) : [...reserveIds, t.id]; onReserveChange(currentSubject.id, newIds); }} className="rounded text-amber-600 focus:ring-amber-500" /><span className="text-xs truncate">{t.lastname} {t.firstname.charAt(0)}.</span></label>))}
+                                                </div>
                                             </div>
                                         </div>
                                     </>
@@ -689,14 +850,14 @@
             <div className="space-y-6 animate-fade-in">
                 <Card title="Mode d'Emploi - LOGI-DNB BLANC V17">
                     <div className="text-slate-600 space-y-6">
-                        <p className="text-lg font-light text-slate-800">Bienvenue dans l'outil d'organisation d'examen blanc.</p>
+                        <p className="text-lg font-light text-slate-800">Bienvenue dans l'outil d'organisation d'examen blanc (Version V17).</p>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <div className="bg-sky-50 p-5 rounded-xl border border-sky-100 shadow-sm"><h4 className="font-bold text-sky-800 flex items-center mb-3 text-lg"><span className="bg-sky-200 text-sky-800 w-6 h-6 rounded-full flex items-center justify-center text-xs mr-2">1</span> Accueil & Configuration</h4><ul className="list-disc pl-5 text-sm space-y-2 text-slate-700"><li>Infos Etab, Logo, Disciplines Sciences, Horaires.</li></ul></div>
-                            <div className="bg-emerald-50 p-5 rounded-xl border border-emerald-100 shadow-sm"><h4 className="font-bold text-emerald-800 flex items-center mb-3 text-lg"><span className="bg-emerald-200 text-emerald-800 w-6 h-6 rounded-full flex items-center justify-center text-xs mr-2">2</span> Import des Données (Excel/CSV)</h4><div className="text-sm text-slate-700 space-y-3"><p className="font-medium underline">Colonnes attendues (1ère ligne = en-tête) :</p><ul className="list-disc pl-5 space-y-1"><li><strong>Élèves :</strong> Nom, Prénom, Classe, Tiers-Temps (ou TT), AESH, INE.</li><li><strong>Salles :</strong> Nom de la salle (1ère col), Capacité (2ème col), Couloir / Bâtiment (Optionnel).</li><li><strong>Professeurs :</strong> Nom, Prénom, Civilité, Discipline.</li></ul></div></div>
-                            <div className="bg-orange-50 p-5 rounded-xl border border-orange-100 shadow-sm"><h4 className="font-bold text-orange-800 flex items-center mb-3 text-lg"><span className="bg-orange-200 text-orange-800 w-6 h-6 rounded-full flex items-center justify-center text-xs mr-2">3</span> Répartition</h4><ul className="list-disc pl-5 text-sm space-y-2 text-slate-700"><li>Anonymat, Répartition Auto/Manuelle.</li></ul></div>
-                            <div className="bg-indigo-50 p-5 rounded-xl border border-indigo-100 shadow-sm"><h4 className="font-bold text-indigo-800 flex items-center mb-3 text-lg"><span className="bg-indigo-200 text-indigo-800 w-6 h-6 rounded-full flex items-center justify-center text-xs mr-2">4</span> Missions</h4><ul className="list-disc pl-5 text-sm space-y-2 text-slate-700"><li>Surveillance en salle, Couloirs, Vérificateurs, Réserve et Secrétariat.</li></ul></div>
-                            <div className="bg-purple-50 p-5 rounded-xl border border-purple-100 shadow-sm"><h4 className="font-bold text-purple-800 flex items-center mb-3 text-lg"><span className="bg-purple-200 text-purple-800 w-6 h-6 rounded-full flex items-center justify-center text-xs mr-2">5</span> Correction</h4><ul className="list-disc pl-5 text-sm space-y-2 text-slate-700"><li>Répartition des lots et listes de contrôle.</li></ul></div>
-                             <div className="bg-slate-100 p-5 rounded-xl border border-slate-200 shadow-sm"><h4 className="font-bold text-slate-800 flex items-center mb-3 text-lg"><span className="bg-slate-300 text-slate-800 w-6 h-6 rounded-full flex items-center justify-center text-xs mr-2">6</span> Documents & Exports</h4><ul className="list-disc pl-5 text-sm space-y-2 text-slate-700"><li>Tous les PDF (Convocs, AESH, Aide humaine...), personnalisables via l'éditeur.</li></ul></div>
+                            <div className="bg-sky-50 p-5 rounded-xl border border-sky-100 shadow-sm"><h4 className="font-bold text-sky-800 flex items-center mb-3 text-lg"><span className="bg-sky-200 text-sky-800 w-6 h-6 rounded-full flex items-center justify-center text-xs mr-2">1</span> Accueil & Configuration</h4><ul className="list-disc pl-5 text-sm space-y-2 text-slate-700"><li>Infos établissement, logo, cachet, disciplines Sciences, dates & horaires (calcul Tiers-Temps automatique).</li><li>Tableau de bord récapitulatif et compteur d'heures de mission par personnel.</li><li>Accès direct à <strong>GEST-EduTemps</strong> pour vérifier les disponibilités des enseignants.</li></ul></div>
+                            <div className="bg-emerald-50 p-5 rounded-xl border border-emerald-100 shadow-sm"><h4 className="font-bold text-emerald-800 flex items-center mb-3 text-lg"><span className="bg-emerald-200 text-emerald-800 w-6 h-6 rounded-full flex items-center justify-center text-xs mr-2">2</span> Import & Configuration</h4><div className="text-sm text-slate-700 space-y-2"><p className="font-medium underline">Colonnes attendues (1ère ligne = en-tête) :</p><ul className="list-disc pl-5 space-y-1"><li><strong>Élèves :</strong> Nom, Prénom, Classe, Tiers-Temps (ou TT), AESH, INE. Bouton <em>Tout supprimer</em> pour réutiliser salles et professeurs sur une nouvelle épreuve.</li><li><strong>Salles :</strong> Nom (1ère col), Capacité (2ème col), Couloir (Optionnel). Cochez uniquement les salles actives et désignez la salle de <strong>Secrétariat</strong> (exclue des salles d'examen).</li><li><strong>Professeurs :</strong> Nom, Prénom, Civilité, Discipline (tri alphabétique A → Z).</li></ul></div></div>
+                            <div className="bg-orange-50 p-5 rounded-xl border border-orange-100 shadow-sm"><h4 className="font-bold text-orange-800 flex items-center mb-3 text-lg"><span className="bg-orange-200 text-orange-800 w-6 h-6 rounded-full flex items-center justify-center text-xs mr-2">3</span> Répartition</h4><ul className="list-disc pl-5 text-sm space-y-2 text-slate-700"><li>Génération sécurisée des numéros d'anonymat (verrouillable), répartition automatique ou par glisser-déposer sur les salles actives.</li><li>Double-clic sur un élève pour renseigner ses aménagements (TT, AESH, Aide Humaine par épreuve).</li></ul></div>
+                            <div className="bg-indigo-50 p-5 rounded-xl border border-indigo-100 shadow-sm"><h4 className="font-bold text-indigo-800 flex items-center mb-3 text-lg"><span className="bg-indigo-200 text-indigo-800 w-6 h-6 rounded-full flex items-center justify-center text-xs mr-2">4</span> Salles, Missions Annexes & Secrétariat</h4><ul className="list-disc pl-5 text-sm space-y-2 text-slate-700"><li>Surveillance en salle (avec ou sans rotation, créneaux personnalisables selon l'EDT réel).</li><li>Couloirs, Vérificateurs et Réserve (affectés dans la salle du secrétariat d'examen) et Secrétariat avec alerte automatique en cas de conflit horaire.</li></ul></div>
+                            <div className="bg-purple-50 p-5 rounded-xl border border-purple-100 shadow-sm"><h4 className="font-bold text-purple-800 flex items-center mb-3 text-lg"><span className="bg-purple-200 text-purple-800 w-6 h-6 rounded-full flex items-center justify-center text-xs mr-2">5</span> Correction</h4><ul className="list-disc pl-5 text-sm space-y-2 text-slate-700"><li>Répartition équitable des lots de copies anonymées (avec intitulés des disciplines scientifiques retenues) et listes de contrôle PDF.</li></ul></div>
+                             <div className="bg-slate-100 p-5 rounded-xl border border-slate-200 shadow-sm"><h4 className="font-bold text-slate-800 flex items-center mb-3 text-lg"><span className="bg-slate-300 text-slate-800 w-6 h-6 rounded-full flex items-center justify-center text-xs mr-2">6</span> Documents & Exports</h4><ul className="list-disc pl-5 text-sm space-y-2 text-slate-700"><li>Tous les PDF officiels (Convocations individuelles et récapitulatives, AESH, Aide humaine, émargements, PV, étiquettes) personnalisables via l'éditeur de modèles, plus export Excel matriciel du planning.</li></ul></div>
                         </div>
                     </div>
                 </Card>
@@ -801,7 +962,7 @@
                     if (loadedVersion > currentVersion) { showNotification(`Info : Sauvegarde issue d'une version plus récente.`, "warning"); }
                     setSchoolConfig(prev => ({ ...DEFAULT_SCHOOL_CONFIG, ...(data.schoolConfig || {}) }));
                     const loadedRooms = Array.isArray(data.rooms) ? data.rooms : [];
-                    setRooms(loadedRooms.map(r => ({ ...r, id: r.id || `room-migrated-${Math.random().toString(36).substr(2, 9)}`, name: r.name || "Salle", capacity: parseInt(r.capacity) || parseInt(r.maxCapacity) || 20, corridor: r.corridor || '', type: r.type || 'standard' })));
+                    setRooms(loadedRooms.map(r => ({ ...r, id: r.id || `room-migrated-${Math.random().toString(36).substr(2, 9)}`, name: r.name || "Salle", capacity: parseInt(r.capacity) || parseInt(r.maxCapacity) || 20, corridor: r.corridor || '', type: r.type || 'standard', isActive: r.isActive !== undefined ? r.isActive : true, isSecretariat: !!r.isSecretariat })));
                     const loadedStudents = Array.isArray(data.students) ? data.students : [];
                     setStudents(loadedStudents.map(s => ({ ...s, id: s.id || `student-migrated-${Math.random().toString(36).substr(2, 9)}`, lastname: s.lastname || s.nom || "Inconnu", firstname: s.firstname || s.prenom || "", class: s.class || s.classe || "", isTT: (s.isTT !== undefined) ? s.isTT : (!!s.tiersTemps || !!s.tt || s.tt === "OUI"), roomId: s.roomId || null, ine: s.ine || "", aesh: s.aesh || "", aideHumaineRole: s.aideHumaineRole || "", aideHumaineName: s.aideHumaineName || "", anonymousId: s.anonymousId || "" })));
                     const loadedTeachers = Array.isArray(data.teachers) ? data.teachers : [];
@@ -857,9 +1018,62 @@
                 }));
             };
 
-            const handleGlobalReset = () => { openModal("Nouvelle Session", "Attention : Réinitialisation complète !", () => { setSchoolConfig(DEFAULT_SCHOOL_CONFIG); setRooms([]); setStudents([]); setTeachers([]); setSubjects(DEFAULT_SUBJECTS); setTeacherAssignments({}); setSurveillanceAssignments({}); setSecretariatAssignments({}); setCorridorAssignments({}); setVerifierAssignments({}); setReserveAssignments({}); setDocTemplates(DEFAULT_DOC_TEMPLATES); setIsAnonymityLocked(true); showNotification("RAZ effectuée !", "success"); }); };
-            const handleAddRoom = () => { if (newRoom.name && newRoom.capacity > 0) { setRooms([...rooms, { id: `room-manual-${Date.now()}`, name: newRoom.name, capacity: newRoom.capacity, corridor: newRoom.corridor || '', type: 'standard' }]); setNewRoom({ name: '', capacity: 20, corridor: '' }); showNotification("Salle ajoutée !"); } else { showNotification("Nom et capacité requis", "error"); } };
+            const handleGlobalReset = () => { openModal("Nouvelle Session", "Attention : Réinitialisation complète !", () => { setSchoolConfig(DEFAULT_SCHOOL_CONFIG); setRooms([]); setStudents([]); setTeachers([]); setSubjects(DEFAULT_SUBJECTS); setTeacherAssignments({}); setSurveillanceAssignments({}); setCustomSurveillanceSlots({}); setSecretariatAssignments({}); setCorridorAssignments({}); setVerifierAssignments({}); setReserveAssignments({}); setSecretariatMode('blanc'); setSecretariatTextBlanc("A la fin de l'épreuve"); setSecretariatTextFinal("Permanent"); setSelectedCorrectionSubjectId(null); setSelectedTeachersForCorrection([]); setDocTemplates(DEFAULT_DOC_TEMPLATES); setIsAnonymityLocked(true); showNotification("RAZ effectuée !", "success"); }); };
+            const handleAddRoom = () => { if (newRoom.name && newRoom.capacity > 0) { setRooms([...rooms, { id: `room-manual-${Date.now()}`, name: newRoom.name, capacity: newRoom.capacity, corridor: newRoom.corridor || '', type: 'standard', isActive: true, isSecretariat: false }]); setNewRoom({ name: '', capacity: 20, corridor: '' }); showNotification("Salle ajoutée !"); } else { showNotification("Nom et capacité requis", "error"); } };
             
+            const activeRooms = useMemo(() => rooms.filter(r => r.isActive !== false && !r.isSecretariat), [rooms]);
+            const activeRoomIds = useMemo(() => new Set(activeRooms.map(r => r.id)), [activeRooms]);
+
+            const handleToggleRoomSecretariat = (roomId) => {
+                const targetRoom = rooms.find(r => r.id === roomId);
+                if (!targetRoom) return;
+                const willBeSecretariat = !targetRoom.isSecretariat;
+                setRooms(prev => prev.map(r => {
+                    if (r.id === roomId) {
+                        return { ...r, isSecretariat: willBeSecretariat };
+                    }
+                    return willBeSecretariat ? { ...r, isSecretariat: false } : r;
+                }));
+                if (willBeSecretariat) {
+                    const assignedCount = students.filter(s => s.roomId === roomId).length;
+                    if (assignedCount > 0) {
+                        setStudents(prev => prev.map(s => s.roomId === roomId ? { ...s, roomId: null } : s));
+                    }
+                    setSecretariatAssignments(prev => {
+                        const updated = { ...prev };
+                        subjects.forEach(sub => {
+                            updated[sub.id] = { ...(updated[sub.id] || { teacherIds: [] }), roomId };
+                        });
+                        return updated;
+                    });
+                    showNotification(`Salle ${targetRoom.name} définie comme Secrétariat (exclue des salles d'examen).`, "success");
+                } else {
+                    showNotification(`Salle ${targetRoom.name} remise en salle d'examen.`, "success");
+                }
+            };
+
+            const handleToggleRoomActive = (roomId) => {
+                const targetRoom = rooms.find(r => r.id === roomId);
+                if (!targetRoom) return;
+                const willBeActive = targetRoom.isActive === false;
+                setRooms(prev => prev.map(r => r.id === roomId ? { ...r, isActive: willBeActive } : r));
+                if (!willBeActive) {
+                    const assignedCount = students.filter(s => s.roomId === roomId).length;
+                    if (assignedCount > 0) {
+                        setStudents(prev => prev.map(s => s.roomId === roomId ? { ...s, roomId: null } : s));
+                        showNotification(`Salle ${targetRoom.name} désactivée (${assignedCount} élève(s) remis en attente).`, "warning");
+                    }
+                }
+            };
+
+            const handleToggleAllRoomsActive = (checked) => {
+                setRooms(prev => prev.map(r => r.isSecretariat ? r : { ...r, isActive: checked }));
+                if (!checked) {
+                    setStudents(prev => prev.map(s => ({ ...s, roomId: null })));
+                    showNotification("Toutes les salles d'examen ont été désactivées.", "warning");
+                }
+            };
+
             const isTeacherForSubject = (teacher, subject) => {
                 if (!teacher.subject) return false;
                 const tSub = teacher.subject.toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
@@ -1064,9 +1278,88 @@
                     }); 
                     filename = "export_eleves.xlsx"; 
                 } 
-                else if (type === 'rooms') { data = rooms.map(r => ({ "Nom": r.name, "Capacité": r.capacity, "Couloir": r.corridor || "", "Occupé": getRoomOccupancy(r.id) })); filename = "export_salles.xlsx"; } 
+                else if (type === 'rooms') { data = rooms.map(r => ({ "Nom": r.name, "Capacité": r.capacity, "Couloir": r.corridor || "", "Utilisée": r.isActive !== false ? "OUI" : "NON", "Occupé": getRoomOccupancy(r.id) })); filename = "export_salles.xlsx"; } 
                 else if (type === 'teachers') { data = teachers.map(t => ({ "Civilité": t.civ, "Nom": t.lastname, "Prénom": t.firstname, "Discipline": t.subject })); filename = "export_professeurs.xlsx"; } 
                 else if (type === 'copy_labels' || type === 'copy_labels_single') { const subjectsToExport = (type === 'copy_labels_single' && selectedCorrectionSubject) ? [selectedCorrectionSubject] : subjects; const validStudents = students.filter(s => s.anonymousId).sort((a, b) => a.lastname.localeCompare(b.lastname)); subjectsToExport.forEach(sub => { const subName = (sub.disciplines && sub.disciplines.length > 0) ? `${sub.name} (${sub.disciplines.join('-')})` : sub.name; validStudents.forEach(s => { data.push({ "N° Candidat": s.ine || "", "N° Anonymat": s.anonymousId, "Matière": subName, "Nom": s.lastname, "Prénom": s.firstname, "Classe": s.class }); }); }); filename = "export_etiquettes_copies.xlsx"; } 
+                else if (type === 'planning_global_excel') {
+                    if (subjects.length === 0) { showNotification("Aucune épreuve configurée.", "error"); return; }
+                    if (activeRooms.length === 0) { showNotification("Aucune salle active configurée.", "error"); return; }
+
+                    const sortedSubjects = [...subjects].sort((a, b) => {
+                        const dA = parseFrenchStringToIso(a.date) || a.date;
+                        const dB = parseFrenchStringToIso(b.date) || b.date;
+                        if (dA !== dB) return dA.localeCompare(dB);
+                        return (a.time || "").localeCompare(b.time || "");
+                    });
+
+                    const aoa = [];
+                    const merges = [];
+                    const colCount = activeRooms.length + 1;
+
+                    aoa.push(["PLANNING DE SURVEILLANCE EN SALLE"]);
+                    merges.push({ s: { r: 0, c: 0 }, e: { r: 0, c: colCount - 1 } });
+                    aoa.push([]);
+
+                    sortedSubjects.forEach((sub) => {
+                        const titleRowIdx = aoa.length;
+                        const titleRow = ["", `${sub.name.toUpperCase()}${sub.date ? ` / ${sub.date}` : ''}`];
+                        for (let c = 2; c < colCount; c++) titleRow.push("");
+                        aoa.push(titleRow);
+                        if (colCount > 2) {
+                            merges.push({ s: { r: titleRowIdx, c: 1 }, e: { r: titleRowIdx, c: colCount - 1 } });
+                        }
+
+                        const headerRow = ["HORAIRE", ...activeRooms.map(r => {
+                            const hasTT = students.some(s => s.roomId === r.id && s.isTT);
+                            return hasTT ? `${r.name} (TT)` : r.name;
+                        })];
+                        aoa.push(headerRow);
+
+                        const slotsByRoom = activeRooms.map(room => getEffectiveRoomSlots(sub, room, students, surveillanceMode, customSurveillanceSlots));
+                        const allSlotLabels = [];
+                        slotsByRoom.forEach(roomSlots => {
+                            roomSlots.forEach(slot => {
+                                if (!allSlotLabels.includes(slot.label)) allSlotLabels.push(slot.label);
+                            });
+                        });
+                        allSlotLabels.sort((a, b) => {
+                            const sA = parseTimeRange(a).start;
+                            const sB = parseTimeRange(b).start;
+                            return timeToMinutes(sA) - timeToMinutes(sB);
+                        });
+
+                        allSlotLabels.forEach(slotLabel => {
+                            const row = [slotLabel];
+                            activeRooms.forEach((room, rIdx) => {
+                                const roomSlots = slotsByRoom[rIdx];
+                                const slotIndex = roomSlots.findIndex(s => s.label === slotLabel);
+                                if (slotIndex === -1) {
+                                    row.push("");
+                                } else {
+                                    const assignKey = `${sub.id}-${room.id}-${slotIndex}`;
+                                    const assignedIds = surveillanceAssignments[assignKey] || [];
+                                    const names = assignedIds.map(id => {
+                                        const t = teachers.find(tea => tea.id === id);
+                                        return t ? `${t.civ} ${t.lastname} ${t.firstname ? t.firstname.charAt(0) + '.' : ''}`.trim() : "";
+                                    }).filter(Boolean);
+                                    row.push(names.join(" / "));
+                                }
+                            });
+                            aoa.push(row);
+                        });
+
+                        aoa.push([]);
+                    });
+
+                    const ws = XLSX.utils.aoa_to_sheet(aoa);
+                    ws['!merges'] = merges;
+                    ws['!cols'] = [{ wch: 18 }, ...activeRooms.map(() => ({ wch: 28 }))];
+                    const wb = XLSX.utils.book_new();
+                    XLSX.utils.book_append_sheet(wb, ws, "Surveillances");
+                    XLSX.writeFile(wb, "planning_surveillance_global.xlsx");
+                    showNotification("Planning Excel généré !");
+                    return;
+                }
                 if (data.length > 0) { const ws = XLSX.utils.json_to_sheet(data); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Données"); XLSX.writeFile(wb, filename); showNotification("Export terminé !"); } 
             };
 
@@ -1173,7 +1466,8 @@
                                     name, 
                                     capacity: parseInt(row[capCol]) || 20, 
                                     corridor: idxCouloir > -1 && row[idxCouloir] ? String(row[idxCouloir]).trim() : '', 
-                                    type: 'standard' 
+                                    type: 'standard',
+                                    isActive: true
                                 });
                                 added++;
                             }
@@ -1237,8 +1531,8 @@
             const handleDragLeave = (e) => { e.currentTarget.classList.remove('drag-over'); };
             const handleDrop = (e, roomId) => { e.preventDefault(); e.currentTarget.classList.remove('drag-over'); if (draggedStudentId !== null) { handleManualAssign(draggedStudentId, roomId); setDraggedStudentId(null); } };
             const executeAssignment = (studentId, targetRoomId) => { setStudents(prev => prev.map(s => s.id === studentId ? { ...s, roomId: targetRoomId } : s)); };
-            const handleManualAssign = (studentId, roomId) => { const targetRoomId = roomId === "" ? null : roomId; if (targetRoomId) { const room = rooms.find(r => r.id === targetRoomId); const currentOccupancy = getRoomOccupancy(targetRoomId); const student = students.find(s => s.id === studentId); if (currentOccupancy >= room.capacity && student.roomId !== targetRoomId) { openModal("Capacité dépassée", `La salle ${room.name} est pleine. Ajouter quand même ?`, () => executeAssignment(studentId, targetRoomId)); return; } } executeAssignment(studentId, targetRoomId); };
-            const distributeStudents = () => { if (students.length === 0 || rooms.length === 0) { showNotification("Données manquantes.", "error"); return; } const newStudents = students.map(s => ({ ...s, roomId: null })); const sortedRooms = [...rooms].sort((a, b) => a.capacity - b.capacity); const ttStudents = newStudents.filter(s => s.isTT); const stdStudents = newStudents.filter(s => !s.isTT); const fill = (group, rList) => { let idx = 0; group.forEach(s => { let placed = false; while (!placed && idx < rList.length) { const r = rList[idx % rList.length]; if (newStudents.filter(st => st.roomId === r.id).length < r.capacity) { const si = newStudents.findIndex(x => x.id === s.id); newStudents[si].roomId = r.id; placed = true; } else { idx++; } } }); }; fill(ttStudents, sortedRooms); fill(stdStudents, [...rooms].sort((a, b) => b.capacity - a.capacity)); setStudents(newStudents); showNotification("Répartition terminée."); };
+            const handleManualAssign = (studentId, roomId) => { const targetRoomId = roomId === "" ? null : roomId; if (targetRoomId) { const room = activeRooms.find(r => r.id === targetRoomId); if (!room) return; const currentOccupancy = getRoomOccupancy(targetRoomId); const student = students.find(s => s.id === studentId); if (currentOccupancy >= room.capacity && student.roomId !== targetRoomId) { openModal("Capacité dépassée", `La salle ${room.name} est pleine. Ajouter quand même ?`, () => executeAssignment(studentId, targetRoomId)); return; } } executeAssignment(studentId, targetRoomId); };
+            const distributeStudents = () => { if (students.length === 0 || activeRooms.length === 0) { showNotification("Aucune donnée ou aucune salle cochée.", "error"); return; } const newStudents = students.map(s => ({ ...s, roomId: null })); const sortedRooms = [...activeRooms].sort((a, b) => a.capacity - b.capacity); const ttStudents = newStudents.filter(s => s.isTT); const stdStudents = newStudents.filter(s => !s.isTT); const fill = (group, rList) => { let idx = 0; group.forEach(s => { let placed = false; while (!placed && idx < rList.length) { const r = rList[idx % rList.length]; if (newStudents.filter(st => st.roomId === r.id).length < r.capacity) { const si = newStudents.findIndex(x => x.id === s.id); newStudents[si].roomId = r.id; placed = true; } else { idx++; } } }); }; fill(ttStudents, sortedRooms); fill(stdStudents, [...activeRooms].sort((a, b) => b.capacity - a.capacity)); setStudents(newStudents); showNotification("Répartition terminée."); };
             const resetDistribution = () => { openModal("Réinitialisation", "Vider les salles ?", () => { setStudents(prev => prev.map(s => ({ ...s, roomId: null }))); showNotification("Salles vidées !"); }); };
             
             const handleSaveWork = () => {
@@ -1263,7 +1557,7 @@
                 };
 
                 subjects.forEach(sub => {
-                    rooms.forEach(room => {
+                    activeRooms.forEach(room => {
                         const timeSlots = getEffectiveRoomSlots(sub, room, students, surveillanceMode, customSurveillanceSlots);
                         
                         timeSlots.forEach((slot, index) => {
@@ -1280,20 +1574,18 @@
                     let subDuration = timeToMinutes(end) - timeToMinutes(start);
                     if (subDuration < 0) subDuration += 24 * 60;
 
-                    const uniqueCorridors = [...new Set(rooms.map(r => r.corridor).filter(c => c && c.trim() !== ''))];
+                    const uniqueCorridors = [...new Set(activeRooms.map(r => r.corridor).filter(c => c && c.trim() !== ''))];
                     uniqueCorridors.forEach(corridor => {
                         const assignKey = `${sub.id}-${corridor}`;
                         const assignedIds = corridorAssignments[assignKey] || [];
                         assignedIds.forEach(tid => addMinutes(tid, subDuration));
                     });
 
-                    rooms.forEach(room => {
-                        const verifierAssignKey = `${sub.id}-${room.id}`;
-                        (verifierAssignments[verifierAssignKey] || []).forEach(tid => addMinutes(tid, subDuration));
-                        
-                        const reserveAssignKey = `${sub.id}-${room.id}`;
-                        (reserveAssignments[reserveAssignKey] || []).forEach(tid => addMinutes(tid, subDuration));
-                    });
+                    getSubjectMissionTeacherIds(verifierAssignments, sub.id, rooms, secretariatAssignments)
+                        .forEach(tid => addMinutes(tid, subDuration));
+                    
+                    getSubjectMissionTeacherIds(reserveAssignments, sub.id, rooms, secretariatAssignments)
+                        .forEach(tid => addMinutes(tid, subDuration));
 
                     const secAssign = secretariatAssignments[sub.id];
                     if (secAssign && secAssign.teacherIds) {
@@ -1471,7 +1763,7 @@
                 else if (docType === 'convocations_couloirs') {
                     const tpl = docTemplates.corridor; const assignmentsByTeacher = {};
                     subjects.forEach(sub => {
-                        const uniqueCorridors = [...new Set(rooms.map(r => r.corridor).filter(c => c && c.trim() !== ''))];
+                        const uniqueCorridors = [...new Set(activeRooms.map(r => r.corridor).filter(c => c && c.trim() !== ''))];
                         uniqueCorridors.forEach(corridor => {
                             const assignKey = `${sub.id}-${corridor}`; const assignedTeacherIds = corridorAssignments[assignKey];
                             if (assignedTeacherIds && assignedTeacherIds.length > 0) {
@@ -1504,14 +1796,11 @@
                 else if (docType === 'convocations_verificateurs') {
                     const tpl = docTemplates.verifier; const assignmentsByTeacher = {};
                     subjects.forEach(sub => {
-                        rooms.forEach(room => {
-                            const assignKey = `${sub.id}-${room.id}`; const assignedTeacherIds = verifierAssignments[assignKey];
-                            if (assignedTeacherIds && assignedTeacherIds.length > 0) {
-                                assignedTeacherIds.forEach(tid => {
-                                    if (!assignmentsByTeacher[tid]) { const t = teachers.find(t => t.id === tid); if (t) assignmentsByTeacher[tid] = { info: t, slots: [] }; }
-                                    if (assignmentsByTeacher[tid]) { assignmentsByTeacher[tid].slots.push({ subject: sub.name, date: sub.date, time: sub.time, place: room.name }); }
-                                });
-                            }
+                        const secRoom = getSecretariatRoomForSubject(sub.id, rooms, secretariatAssignments);
+                        const assignedTeacherIds = getSubjectMissionTeacherIds(verifierAssignments, sub.id, rooms, secretariatAssignments);
+                        assignedTeacherIds.forEach(tid => {
+                            if (!assignmentsByTeacher[tid]) { const t = teachers.find(t => t.id === tid); if (t) assignmentsByTeacher[tid] = { info: t, slots: [] }; }
+                            if (assignmentsByTeacher[tid]) { assignmentsByTeacher[tid].slots.push({ subject: sub.name, date: sub.date, time: sub.time, place: secRoom.name }); }
                         });
                     });
                     const tIds = Object.keys(assignmentsByTeacher).sort((a,b) => assignmentsByTeacher[a].info.lastname.localeCompare(assignmentsByTeacher[b].info.lastname));
@@ -1524,7 +1813,7 @@
                         y = printMultiLineText(tpl.intro, 15, y, pageWidth - 30, 5, 20); y += 3;
                         sortChronologically(data.slots);
                         const tableBody = data.slots.map(s => [s.date, s.time, s.subject, s.place]);
-                        doc.autoTable({ startY: y, head: [['Date', 'Horaire Epreuve', 'Epreuve', 'Salle']], body: tableBody, theme: 'grid', headStyles: { fillColor: [230, 230, 230], textColor: [0,0,0], fontStyle: 'bold', lineColor: [0,0,0], lineWidth: 0.1 }, styles: { fontSize: 9, cellPadding: 2.5, valign: 'middle', lineColor: [0,0,0], lineWidth: 0.1, textColor: [0,0,0] }, columnStyles: { 0: { cellWidth: 48 }, 1: { cellWidth: 35 }, 2: { cellWidth: 'auto' }, 3: { cellWidth: 30, halign: 'center', fontStyle: 'bold' } } });
+                        doc.autoTable({ startY: y, head: [['Date', 'Horaire Epreuve', 'Epreuve', 'Lieu (Secrétariat)']], body: tableBody, theme: 'grid', headStyles: { fillColor: [230, 230, 230], textColor: [0,0,0], fontStyle: 'bold', lineColor: [0,0,0], lineWidth: 0.1 }, styles: { fontSize: 9, cellPadding: 2.5, valign: 'middle', lineColor: [0,0,0], lineWidth: 0.1, textColor: [0,0,0] }, columnStyles: { 0: { cellWidth: 48 }, 1: { cellWidth: 35 }, 2: { cellWidth: 'auto' }, 3: { cellWidth: 35, halign: 'center', fontStyle: 'bold' } } });
                         let finalY = doc.lastAutoTable.finalY + 8; doc.setFontSize(10); doc.setFont("helvetica", "bold"); 
                         if (finalY > pageHeight - 20) { doc.addPage(); finalY = 20; }
                         doc.text("CONSIGNES :", 20, finalY); finalY += 6; doc.setFont("helvetica", "normal");
@@ -1536,14 +1825,11 @@
                 else if (docType === 'convocations_reserve') {
                     const tpl = docTemplates.reserve; const assignmentsByTeacher = {};
                     subjects.forEach(sub => {
-                        rooms.forEach(room => {
-                            const assignKey = `${sub.id}-${room.id}`; const assignedTeacherIds = reserveAssignments[assignKey];
-                            if (assignedTeacherIds && assignedTeacherIds.length > 0) {
-                                assignedTeacherIds.forEach(tid => {
-                                    if (!assignmentsByTeacher[tid]) { const t = teachers.find(t => t.id === tid); if (t) assignmentsByTeacher[tid] = { info: t, slots: [] }; }
-                                    if (assignmentsByTeacher[tid]) { assignmentsByTeacher[tid].slots.push({ subject: sub.name, date: sub.date, time: sub.time, place: room.name }); }
-                                });
-                            }
+                        const secRoom = getSecretariatRoomForSubject(sub.id, rooms, secretariatAssignments);
+                        const assignedTeacherIds = getSubjectMissionTeacherIds(reserveAssignments, sub.id, rooms, secretariatAssignments);
+                        assignedTeacherIds.forEach(tid => {
+                            if (!assignmentsByTeacher[tid]) { const t = teachers.find(t => t.id === tid); if (t) assignmentsByTeacher[tid] = { info: t, slots: [] }; }
+                            if (assignmentsByTeacher[tid]) { assignmentsByTeacher[tid].slots.push({ subject: sub.name, date: sub.date, time: sub.time, place: secRoom.name }); }
                         });
                     });
                     const tIds = Object.keys(assignmentsByTeacher).sort((a,b) => assignmentsByTeacher[a].info.lastname.localeCompare(assignmentsByTeacher[b].info.lastname));
@@ -1556,7 +1842,7 @@
                         y = printMultiLineText(tpl.intro, 15, y, pageWidth - 30, 5, 20); y += 3;
                         sortChronologically(data.slots);
                         const tableBody = data.slots.map(s => [s.date, s.time, s.subject, s.place]);
-                        doc.autoTable({ startY: y, head: [['Date', 'Horaire Epreuve', 'Epreuve', 'Salle d\'attente']], body: tableBody, theme: 'grid', headStyles: { fillColor: [230, 230, 230], textColor: [0,0,0], fontStyle: 'bold', lineColor: [0,0,0], lineWidth: 0.1 }, styles: { fontSize: 9, cellPadding: 2.5, valign: 'middle', lineColor: [0,0,0], lineWidth: 0.1, textColor: [0,0,0] }, columnStyles: { 0: { cellWidth: 48 }, 1: { cellWidth: 35 }, 2: { cellWidth: 'auto' }, 3: { cellWidth: 30, halign: 'center', fontStyle: 'bold' } } });
+                        doc.autoTable({ startY: y, head: [['Date', 'Horaire Epreuve', 'Epreuve', 'Lieu (Secrétariat)']], body: tableBody, theme: 'grid', headStyles: { fillColor: [230, 230, 230], textColor: [0,0,0], fontStyle: 'bold', lineColor: [0,0,0], lineWidth: 0.1 }, styles: { fontSize: 9, cellPadding: 2.5, valign: 'middle', lineColor: [0,0,0], lineWidth: 0.1, textColor: [0,0,0] }, columnStyles: { 0: { cellWidth: 48 }, 1: { cellWidth: 35 }, 2: { cellWidth: 'auto' }, 3: { cellWidth: 35, halign: 'center', fontStyle: 'bold' } } });
                         let finalY = doc.lastAutoTable.finalY + 8; doc.setFontSize(10); doc.setFont("helvetica", "bold"); 
                         if (finalY > pageHeight - 20) { doc.addPage(); finalY = 20; }
                         doc.text("CONSIGNES :", 20, finalY); finalY += 6; doc.setFont("helvetica", "normal");
@@ -1568,7 +1854,7 @@
                 else if (docType === 'emargement' || docType === 'emargement_tt') {
                     let isFirstPage = true;
                     subjects.forEach((subject) => {
-                        rooms.forEach((room) => {
+                        activeRooms.forEach((room) => {
                             const roomStudents = students.filter(s => s.roomId === room.id).sort((a, b) => a.lastname.localeCompare(b.lastname));
                             if (roomStudents.length === 0) return;
                             if (!isFirstPage) doc.addPage();
@@ -1634,7 +1920,7 @@
                         doc.save(docType + ".pdf");
                     } else if (docType === 'plans_salle' || docType === 'plans_salle_simplifie') {
                         let isFirstPage = true;
-                        rooms.forEach((room) => {
+                        activeRooms.forEach((room) => {
                             const roomStudents = students.filter(s => s.roomId === room.id);
                             if (roomStudents.length === 0) return;
                             if (!isFirstPage) doc.addPage();
@@ -1655,7 +1941,7 @@
                 } else if (docType === 'pochettes') {
                      let isFirstPage = true;
                      subjects.forEach((subject) => {
-                        rooms.forEach((room) => {
+                        activeRooms.forEach((room) => {
                             const roomStudentsCount = students.filter(s => s.roomId === room.id).length;
                             if (roomStudentsCount === 0) return;
                             if (!isFirstPage) doc.addPage();
@@ -1781,7 +2067,7 @@
                     } else if (docType === 'convocations_surveillants') {
                          const tpl = docTemplates.surveillant; const assignmentsByTeacher = {};
                         subjects.forEach(sub => {
-                            rooms.forEach(room => {
+                            activeRooms.forEach(room => {
                                 const hasTT = students.some(s => s.roomId === room.id && s.isTT);
                                 const timeSlots = getEffectiveRoomSlots(sub, room, students, surveillanceMode, customSurveillanceSlots);
                                 timeSlots.forEach((slot, slotIndex) => {
@@ -1897,7 +2183,7 @@
 
                         // 1. Surveillance
                         subjects.forEach(sub => {
-                            rooms.forEach(room => {
+                            activeRooms.forEach(room => {
                                 const hasTT = students.some(s => s.roomId === room.id && s.isTT);
                                 const timeSlots = getEffectiveRoomSlots(sub, room, students, surveillanceMode, customSurveillanceSlots);
                                 timeSlots.forEach((slot, slotIndex) => {
@@ -1914,7 +2200,7 @@
 
                         // 2. Couloirs
                         subjects.forEach(sub => {
-                            const uniqueCorridors = [...new Set(rooms.map(r => r.corridor).filter(c => c && c.trim() !== ''))];
+                            const uniqueCorridors = [...new Set(activeRooms.map(r => r.corridor).filter(c => c && c.trim() !== ''))];
                             uniqueCorridors.forEach(corridor => {
                                 const assignKey = `${sub.id}-${corridor}`;
                                 const assignedIds = corridorAssignments[assignKey] || [];
@@ -1924,25 +2210,21 @@
                             });
                         });
 
-                        // 3. Vérificateurs
+                        // 3. Vérificateurs (salle du secrétariat d'examen)
                         subjects.forEach(sub => {
-                            rooms.forEach(room => {
-                                const assignKey = `${sub.id}-${room.id}`;
-                                const assignedIds = verifierAssignments[assignKey] || [];
-                                assignedIds.forEach(tid => {
-                                    if (tid && teacherMissions[tid]) teacherMissions[tid].missions.push({ role: "Vérificateur", subject: sub.name, date: sub.date, time: sub.time, place: room.name });
-                                });
+                            const secRoom = getSecretariatRoomForSubject(sub.id, rooms, secretariatAssignments);
+                            const assignedIds = getSubjectMissionTeacherIds(verifierAssignments, sub.id, rooms, secretariatAssignments);
+                            assignedIds.forEach(tid => {
+                                if (tid && teacherMissions[tid]) teacherMissions[tid].missions.push({ role: "Vérificateur", subject: sub.name, date: sub.date, time: sub.time, place: secRoom.name });
                             });
                         });
 
-                        // 4. Réserve
+                        // 4. Réserve (salle du secrétariat d'examen)
                         subjects.forEach(sub => {
-                            rooms.forEach(room => {
-                                const assignKey = `${sub.id}-${room.id}`;
-                                const assignedIds = reserveAssignments[assignKey] || [];
-                                assignedIds.forEach(tid => {
-                                    if (tid && teacherMissions[tid]) teacherMissions[tid].missions.push({ role: "Réserve", subject: sub.name, date: sub.date, time: sub.time, place: room.name });
-                                });
+                            const secRoom = getSecretariatRoomForSubject(sub.id, rooms, secretariatAssignments);
+                            const assignedIds = getSubjectMissionTeacherIds(reserveAssignments, sub.id, rooms, secretariatAssignments);
+                            assignedIds.forEach(tid => {
+                                if (tid && teacherMissions[tid]) teacherMissions[tid].missions.push({ role: "Réserve", subject: sub.name, date: sub.date, time: sub.time, place: secRoom.name });
                             });
                         });
 
@@ -2039,24 +2321,28 @@
                             { id: 'convocations', label: "Convocations Élèves", icon: FileText, desc: "Convocation individuelle A4.", custom: true },
                             { id: 'convocations_surveillants', label: "Convocations Salles", icon: Eye, desc: "Missions de surveillance en salle.", custom: true },
                             { id: 'convocations_couloirs', label: "Convocations Couloirs", icon: Eye, desc: "Missions de surveillance de couloir.", custom: true },
-                            { id: 'convocations_verificateurs', label: "Convocations Vérificateurs", icon: CheckCircle, desc: "Vérification des sujets en salle.", custom: true },
-                            { id: 'convocations_reserve', label: "Convocations Réserve", icon: Clock, desc: "Personnels en réserve dans une salle.", custom: true },
+                            { id: 'convocations_verificateurs', label: "Convocations Vérificateurs", icon: CheckCircle, desc: "Vérification des sujets au secrétariat.", custom: true },
+                            { id: 'convocations_reserve', label: "Convocations Réserve", icon: Clock, desc: "Personnels en réserve au secrétariat.", custom: true },
                             { id: 'convocations_secretariat', label: "Convocations Secrétariat", icon: Archive, desc: "Gestion de fin d'épreuve.", custom: true },
                             { id: 'convocations_aesh', label: "Convocations AESH", icon: Users, desc: "Missions d'accompagnement.", custom: true },
                             { id: 'convocations_aide_humaine', label: "Convocations Aide Humaine", icon: HeartHandshake, desc: "Missions d'aménagement spécifique.", custom: true },
                             { id: 'convocations_recap_missions', label: "Convocations Récap", icon: Briefcase, desc: "Toutes les missions par professeur.", custom: true },
+                            { id: 'planning_global_excel', label: "Planning Global (Excel)", icon: FileSpreadsheet, desc: "Grille éditable des surveillances (Salles × Horaires).", excel: true },
                         ].map(doc => (
-                            <div key={doc.id} className={`bg-white border rounded-xl p-4 hover:shadow-lg transition-all transform hover:-translate-y-1 text-center flex flex-col items-center cursor-pointer ${doc.custom ? 'border-sky-200 ring-1 ring-sky-50 bg-sky-50/10' : 'border-slate-100'}`} onClick={() => doc.id !== 'etiquettes_copies_individuelles' ? generatePDF(doc.id) : handleExport('copy_labels')}>
-                                <div className={`p-3 rounded-full mb-3 ${doc.custom ? 'bg-sky-100' : 'bg-slate-50'}`}>{doc.icon ? <doc.icon className={`w-6 h-6 ${doc.custom ? 'text-sky-600' : 'text-slate-500'}`} /> : null}</div>
+                            <div key={doc.id} className={`bg-white border rounded-xl p-4 hover:shadow-lg transition-all transform hover:-translate-y-1 text-center flex flex-col items-center cursor-pointer ${doc.custom ? 'border-sky-200 ring-1 ring-sky-50 bg-sky-50/10' : (doc.excel ? 'border-emerald-200 ring-1 ring-emerald-50 bg-emerald-50/10' : 'border-slate-100')}`} onClick={() => doc.id === 'etiquettes_copies_individuelles' ? handleExport('copy_labels') : (doc.id === 'planning_global_excel' ? handleExport('planning_global_excel') : generatePDF(doc.id))}>
+                                <div className={`p-3 rounded-full mb-3 ${doc.custom ? 'bg-sky-100' : (doc.excel ? 'bg-emerald-100' : 'bg-slate-50')}`}>{doc.icon ? <doc.icon className={`w-6 h-6 ${doc.custom ? 'text-sky-600' : (doc.excel ? 'text-emerald-600' : 'text-slate-500')}`} /> : null}</div>
                                 <h3 className="text-base font-bold text-slate-800 mb-1">{doc.label}</h3>
                                 <p className="text-xs text-slate-500 mb-4 flex-grow">{doc.desc}</p>
                                 
-                                {doc.id !== 'etiquettes_copies_individuelles' && (
+                                {doc.id !== 'etiquettes_copies_individuelles' && doc.id !== 'planning_global_excel' && (
                                     <Button onClick={(e) => { e.stopPropagation(); generatePDF(doc.id); }} icon={Printer} className="w-full text-xs">Générer PDF</Button>
                                 )}
 
                                 {doc.id === 'etiquettes_copies_individuelles' && (
                                      <Button onClick={(e) => { e.stopPropagation(); handleExport('copy_labels'); }} variant="primary" icon={FileSpreadsheet} className="w-full text-xs">Exporter Excel</Button>
+                                )}
+                                {doc.id === 'planning_global_excel' && (
+                                     <Button onClick={(e) => { e.stopPropagation(); handleExport('planning_global_excel'); }} variant="success" icon={FileSpreadsheet} className="w-full text-xs">Exporter Excel</Button>
                                 )}
                                 {doc.custom && <span className="mt-2 text-[9px] text-sky-500 font-medium bg-sky-50 px-2 py-0.5 rounded-full uppercase tracking-wider border border-sky-100">Texte Personnalisable</span>}
                             </div>
@@ -2065,7 +2351,24 @@
                 </div>
             );
 
-            const renderConfig = () => (
+            const renderConfig = () => {
+                const placedCount = students.filter(s => s.roomId && activeRoomIds.has(s.roomId)).length;
+                const totalActiveCapacity = activeRooms.reduce((sum, r) => sum + (parseInt(r.capacity) || 0), 0);
+                let totalSurveillanceSlots = 0;
+                let filledSurveillanceSlots = 0;
+                subjects.forEach(sub => {
+                    activeRooms.forEach(room => {
+                        const slots = getEffectiveRoomSlots(sub, room, students, surveillanceMode, customSurveillanceSlots);
+                        slots.forEach((_, idx) => {
+                            totalSurveillanceSlots++;
+                            const ids = surveillanceAssignments[`${sub.id}-${room.id}-${idx}`] || [];
+                            if (ids.some(id => id && id.trim() !== '')) filledSurveillanceSlots++;
+                        });
+                    });
+                });
+                const configuredCorrectionSubjects = subjects.filter(sub => (teacherAssignments[sub.id] || []).length > 0).length;
+
+                return (
                 <div className="space-y-6 animate-fade-in">
                     {isGestEduTempsAvailable && (
                         <div className="bg-gradient-to-r from-amber-50 via-orange-50 to-sky-50 border-2 border-amber-300 rounded-xl p-5 shadow-md flex flex-col sm:flex-row items-center justify-between gap-4">
@@ -2097,41 +2400,92 @@
                         </div>
                     )}
 
-                    <Card title="Administration des Données">
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                            <div className="bg-sky-50 p-6 rounded-xl border border-sky-100 flex flex-col items-center text-center relative overflow-hidden">
-                                <div className="absolute top-2 right-2 flex items-center justify-center">
+                    <Card title="Administration des Données" className="p-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <div className="bg-sky-50 px-4 py-2.5 rounded-xl border border-sky-100 flex flex-col justify-between relative overflow-hidden">
+                                <div className="flex items-center justify-between mb-2">
+                                    <div className="flex items-center gap-2">
+                                        <div className="bg-white p-1.5 rounded-full shadow-sm"><Save className="w-4 h-4 text-sky-500" /></div>
+                                        <h4 className="font-semibold text-slate-800 text-sm">Sauvegarder</h4>
+                                    </div>
                                     <span className="relative flex h-2 w-2">
-                                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-400 opacity-75"></span>
-                                      <span className="relative inline-flex rounded-full h-2 w-2 bg-sky-500"></span>
+                                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-400 opacity-75"></span>
+                                        <span className="relative inline-flex rounded-full h-2 w-2 bg-sky-500"></span>
                                     </span>
                                 </div>
-                                <div className="bg-white p-3 rounded-full shadow-sm mb-3"><Save className="w-6 h-6 text-sky-500" /></div>
-                                <h4 className="font-semibold text-slate-800">Sauvegarder</h4>
-                                <Button onClick={handleSaveWork} icon={Download} className="mt-4 w-full text-xs">Télécharger (JSON)</Button>
+                                <Button onClick={handleSaveWork} icon={Download} className="w-full py-1.5 text-xs">Télécharger (JSON)</Button>
                             </div>
-                            <div className="bg-emerald-50 p-6 rounded-xl border border-emerald-100 flex flex-col items-center text-center">
-                                <div className="bg-white p-3 rounded-full shadow-sm mb-3"><Upload className="w-6 h-6 text-emerald-500" /></div>
-                                <h4 className="font-semibold text-slate-800">Restaurer</h4>
-                                <label className="mt-4 cursor-pointer bg-white py-2 px-4 border border-emerald-200 rounded-lg shadow-sm text-xs font-medium text-emerald-600 hover:bg-emerald-50 w-full inline-block">
+                            <div className="bg-emerald-50 px-4 py-2.5 rounded-xl border border-emerald-100 flex flex-col justify-between">
+                                <div className="flex items-center gap-2 mb-2">
+                                    <div className="bg-white p-1.5 rounded-full shadow-sm"><Upload className="w-4 h-4 text-emerald-500" /></div>
+                                    <h4 className="font-semibold text-slate-800 text-sm">Restaurer</h4>
+                                </div>
+                                <label className="cursor-pointer bg-white py-1.5 px-3 border border-emerald-200 rounded-lg shadow-sm text-xs font-medium text-emerald-600 hover:bg-emerald-50 w-full text-center block">
                                     <span>Choisir fichier...</span>
                                     <input type="file" className="sr-only" accept=".json" onChange={handleLoadWork} />
                                 </label>
                             </div>
                             
-                            <div className="bg-indigo-50 p-6 rounded-xl border border-indigo-100 flex flex-col items-center text-center relative overflow-hidden">
-                                <div className="bg-white p-3 rounded-full shadow-sm mb-3"><Clock className="w-6 h-6 text-indigo-500" /></div>
-                                <h4 className="font-semibold text-slate-800">Compteur d'heures</h4>
-                                <Button onClick={() => setIsHoursModalOpen(true)} variant="primary" className="mt-4 w-full bg-indigo-500 hover:bg-indigo-600 text-xs text-white border-0 shadow-indigo-200">Voir le récapitulatif</Button>
+                            <div className="bg-indigo-50 px-4 py-2.5 rounded-xl border border-indigo-100 flex flex-col justify-between relative overflow-hidden">
+                                <div className="flex items-center gap-2 mb-2">
+                                    <div className="bg-white p-1.5 rounded-full shadow-sm"><Clock className="w-4 h-4 text-indigo-500" /></div>
+                                    <h4 className="font-semibold text-slate-800 text-sm">Compteur d'heures</h4>
+                                </div>
+                                <Button onClick={() => setIsHoursModalOpen(true)} variant="primary" className="w-full py-1.5 bg-indigo-500 hover:bg-indigo-600 text-xs text-white border-0 shadow-indigo-200">Voir le récapitulatif</Button>
                             </div>
 
-                            <div className="bg-rose-50 p-6 rounded-xl border border-rose-100 flex flex-col items-center text-center">
-                                <div className="bg-white p-3 rounded-full shadow-sm mb-3"><RotateCcw className="w-6 h-6 text-rose-500" /></div>
-                                <h4 className="font-semibold text-slate-800">Zone de Danger</h4>
-                                <Button onClick={handleGlobalReset} variant="danger" className="mt-4 w-full text-xs">Réinitialisation</Button>
+                            <div className="bg-rose-50 px-4 py-2.5 rounded-xl border border-rose-100 flex flex-col justify-between">
+                                <div className="flex items-center gap-2 mb-2">
+                                    <div className="bg-white p-1.5 rounded-full shadow-sm"><RotateCcw className="w-4 h-4 text-rose-500" /></div>
+                                    <h4 className="font-semibold text-slate-800 text-sm">Zone de Danger</h4>
+                                </div>
+                                <Button onClick={handleGlobalReset} variant="danger" className="w-full py-1.5 text-xs">Réinitialisation</Button>
                             </div>
                         </div>
                     </Card>
+
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div onClick={() => setActiveTab('repartition')} className="bg-white rounded-xl p-4 border border-slate-100 shadow-sm hover:border-sky-300 cursor-pointer transition-all">
+                            <div className="text-xs font-bold uppercase text-slate-400 flex items-center justify-between">
+                                <span>Candidats placés</span>
+                                <Users className="w-4 h-4 text-sky-500" />
+                            </div>
+                            <div className="mt-2 flex items-baseline gap-2">
+                                <span className="text-2xl font-extrabold text-slate-800">{placedCount}</span>
+                                <span className="text-xs text-slate-500">/ {students.length} élève{students.length > 1 ? 's' : ''}</span>
+                            </div>
+                        </div>
+                        <div onClick={() => setActiveTab('data')} className="bg-white rounded-xl p-4 border border-slate-100 shadow-sm hover:border-emerald-300 cursor-pointer transition-all">
+                            <div className="text-xs font-bold uppercase text-slate-400 flex items-center justify-between">
+                                <span>Salles actives</span>
+                                <LayoutDashboard className="w-4 h-4 text-emerald-500" />
+                            </div>
+                            <div className="mt-2 flex items-baseline gap-2">
+                                <span className="text-2xl font-extrabold text-slate-800">{activeRooms.length}</span>
+                                <span className="text-xs text-slate-500">({totalActiveCapacity} places)</span>
+                            </div>
+                        </div>
+                        <div onClick={() => setActiveTab('surveillance')} className="bg-white rounded-xl p-4 border border-slate-100 shadow-sm hover:border-indigo-300 cursor-pointer transition-all">
+                            <div className="text-xs font-bold uppercase text-slate-400 flex items-center justify-between">
+                                <span>Créneaux surveillés</span>
+                                <Eye className="w-4 h-4 text-indigo-500" />
+                            </div>
+                            <div className="mt-2 flex items-baseline gap-2">
+                                <span className="text-2xl font-extrabold text-slate-800">{filledSurveillanceSlots}</span>
+                                <span className="text-xs text-slate-500">/ {totalSurveillanceSlots} créneaux</span>
+                            </div>
+                        </div>
+                        <div onClick={() => setActiveTab('correction')} className="bg-white rounded-xl p-4 border border-slate-100 shadow-sm hover:border-purple-300 cursor-pointer transition-all">
+                            <div className="text-xs font-bold uppercase text-slate-400 flex items-center justify-between">
+                                <span>Lots de correction</span>
+                                <CheckCircle className="w-4 h-4 text-purple-500" />
+                            </div>
+                            <div className="mt-2 flex items-baseline gap-2">
+                                <span className="text-2xl font-extrabold text-slate-800">{configuredCorrectionSubjects}</span>
+                                <span className="text-xs text-slate-500">/ {subjects.length} épreuve{subjects.length > 1 ? 's' : ''}</span>
+                            </div>
+                        </div>
+                    </div>
 
                     <Card title="Configuration de l'Établissement" icon={School}>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -2249,19 +2603,19 @@
                         </div>
                     </Card>
                 </div>
-            );
+            );};
 
             const renderData = () => (
                 <div className="space-y-6 animate-fade-in">
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                         {[
                             { type: 'students', label: 'Élèves', icon: Users, data: students, color: 'sky' },
-                            { type: 'rooms', label: 'Salles', icon: LayoutDashboard, data: rooms, color: 'emerald' },
+                            { type: 'rooms', label: 'Salles', icon: LayoutDashboard, data: rooms, color: 'emerald', subLabel: `${activeRooms.length} examen${activeRooms.length > 1 ? 's' : ''}` },
                             { type: 'teachers', label: 'Professeurs', icon: Briefcase, data: teachers, color: 'orange' }
                         ].map(section => (
                             <Card
                                 key={section.type}
-                                title={`${section.label} (${section.data.length})`}
+                                title={`${section.label} (${section.data.length}${section.subLabel ? ` • ${section.subLabel}` : ''})`}
                                 className="h-full flex flex-col"
                                 headerAction={
                                     section.type === 'students' && students.length > 0 && (
@@ -2286,11 +2640,25 @@
                                 </div>
                                 <div className="flex-grow overflow-y-auto max-h-60 border rounded bg-slate-50 p-2 space-y-1">
                                     {section.data.map((item, i) => (
-                                        <div key={item.id} className="bg-white p-2 rounded border border-slate-200 text-xs flex justify-between items-center group">
-                                            <span className="truncate">
-                                                {section.type === 'students' && `${item.lastname} ${item.firstname} (${item.class})`}
-                                                {section.type === 'rooms' && `${item.name} (${item.capacity} pl.)`}
-                                                {section.type === 'teachers' && `${item.lastname} ${item.firstname}`}
+                                        <div key={item.id} className={`bg-white p-2 rounded border border-slate-200 text-xs flex justify-between items-center group ${section.type === 'rooms' && item.isSecretariat ? 'border-purple-200 bg-purple-50/40' : (section.type === 'rooms' && item.isActive === false ? 'opacity-50 bg-slate-50' : '')}`}>
+                                            <span className="truncate flex items-center gap-1.5">
+                                                {section.type === 'rooms' && !item.isSecretariat && (
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={item.isActive !== false}
+                                                        onChange={() => handleToggleRoomActive(item.id)}
+                                                        className="rounded text-emerald-600 focus:ring-emerald-500 h-3.5 w-3.5 cursor-pointer shrink-0"
+                                                        title={item.isActive !== false ? "Salle utilisée pour la session" : "Salle non utilisée"}
+                                                    />
+                                                )}
+                                                {section.type === 'rooms' && item.isSecretariat && (
+                                                    <span className="px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 font-bold text-[10px] shrink-0" title="Salle dédiée au secrétariat">Secrét.</span>
+                                                )}
+                                                <span className="truncate">
+                                                    {section.type === 'students' && `${item.lastname} ${item.firstname} (${item.class})`}
+                                                    {section.type === 'rooms' && `${item.name}${item.isSecretariat ? '' : ` (${item.capacity} pl.)`}`}
+                                                    {section.type === 'teachers' && `${item.lastname} ${item.firstname}`}
+                                                </span>
                                             </span>
                                             <div className="flex gap-2 items-center">
                                                 {section.type === 'students' && (
@@ -2319,35 +2687,81 @@
                     </div>
 
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                        <Card title="Aperçu & Configuration Salles" className="max-h-[32rem] overflow-hidden flex flex-col">
+                        <Card
+                            title={`Aperçu & Configuration Salles (${activeRooms.length}/${rooms.filter(r => !r.isSecretariat).length})`}
+                            className="max-h-[32rem] overflow-hidden flex flex-col"
+                            headerAction={
+                                rooms.length > 0 && (
+                                    <span className="text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg">
+                                        {activeRooms.reduce((sum, r) => sum + (parseInt(r.capacity) || 0), 0)} places actives
+                                    </span>
+                                )
+                            }
+                        >
                             <div className="overflow-y-auto pr-2 mb-4">
                                 <table className="min-w-full text-sm">
                                     <thead className="bg-slate-50 sticky top-0 z-10">
                                         <tr>
-                                            <th className="px-4 py-2 text-left text-slate-500 font-medium w-1/3">Salle</th>
-                                            <th className="px-4 py-2 text-left text-slate-500 font-medium w-1/3">Couloir / Bât.</th>
-                                            <th className="px-4 py-2 text-center text-slate-500 font-medium">Capacité</th>
-                                            <th className="px-4 py-2 text-right">Action</th>
+                                            <th className="px-2 py-2 text-center text-slate-500 font-medium w-10" title="Salle utilisée pour l'examen">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={rooms.filter(r => !r.isSecretariat).length > 0 && activeRooms.length === rooms.filter(r => !r.isSecretariat).length}
+                                                    onChange={(e) => handleToggleAllRoomsActive(e.target.checked)}
+                                                    className="rounded text-emerald-600 focus:ring-emerald-500 h-4 w-4 cursor-pointer"
+                                                    title="Tout cocher / décocher"
+                                                />
+                                            </th>
+                                            <th className="px-2 py-2 text-left text-slate-500 font-medium">Salle</th>
+                                            <th className="px-2 py-2 text-left text-slate-500 font-medium">Couloir / Bât.</th>
+                                            <th className="px-2 py-2 text-center text-slate-500 font-medium">Capacité</th>
+                                            <th className="px-2 py-2 text-center text-purple-600 font-medium" title="Définir comme salle de secrétariat (exclue des salles d'examen)">Secrét.</th>
+                                            <th className="px-2 py-2 text-right">Action</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-slate-100">
-                                        {rooms.length > 0 ? rooms.map((r) => (
-                                            <tr key={r.id} className="hover:bg-slate-50">
-                                                <td className="px-4 py-2">
+                                        {rooms.length > 0 ? rooms.map((r) => {
+                                            const isSec = !!r.isSecretariat;
+                                            const isChecked = r.isActive !== false && !isSec;
+                                            return (
+                                            <tr key={r.id} className={`transition-colors ${isSec ? 'bg-purple-50/60' : (isChecked ? 'hover:bg-slate-50' : 'bg-slate-50/70 opacity-55')}`}>
+                                                <td className="px-2 py-2 text-center">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={isChecked}
+                                                        disabled={isSec}
+                                                        onChange={() => handleToggleRoomActive(r.id)}
+                                                        className="rounded text-emerald-600 focus:ring-emerald-500 h-4 w-4 cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                                                        title={isSec ? "Salle réservée au secrétariat" : (isChecked ? "Salle utilisée pour cette session" : "Cocher pour utiliser cette salle")}
+                                                    />
+                                                </td>
+                                                <td className="px-2 py-2">
                                                     <input type="text" value={r.name} onChange={(e) => handleUpdateRoom(r.id, 'name', e.target.value)} className="w-full bg-transparent border-b border-transparent focus:border-sky-500 focus:outline-none transition-colors font-medium text-slate-700"/>
                                                 </td>
-                                                <td className="px-4 py-2">
+                                                <td className="px-2 py-2">
                                                     <input type="text" value={r.corridor || ''} onChange={(e) => handleUpdateRoom(r.id, 'corridor', e.target.value)} placeholder="Ex: Couloir A" className="w-full bg-transparent border-b border-transparent focus:border-sky-500 focus:outline-none transition-colors font-medium text-slate-700"/>
                                                 </td>
-                                                <td className="px-4 py-2 text-center">
-                                                    <input type="number" value={r.capacity} onChange={(e) => handleUpdateRoom(r.id, 'capacity', parseInt(e.target.value) || '')} className="w-16 text-center border border-slate-300 rounded px-1 py-1 text-slate-700 focus:ring-2 focus:ring-sky-500 font-bold bg-white" min="1"/>
+                                                <td className="px-2 py-2 text-center">
+                                                    {isSec ? (
+                                                        <span className="text-[11px] font-semibold text-purple-700 bg-purple-100 px-2 py-0.5 rounded">Secrétariat</span>
+                                                    ) : (
+                                                        <input type="number" value={r.capacity} onChange={(e) => handleUpdateRoom(r.id, 'capacity', parseInt(e.target.value) || '')} className="w-16 text-center border border-slate-300 rounded px-1 py-1 text-slate-700 focus:ring-2 focus:ring-sky-500 font-bold bg-white" min="1"/>
+                                                    )}
                                                 </td>
-                                                <td className="px-4 py-2 text-right">
+                                                <td className="px-2 py-2 text-center">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={isSec}
+                                                        onChange={() => handleToggleRoomSecretariat(r.id)}
+                                                        className="rounded text-purple-600 focus:ring-purple-500 h-4 w-4 cursor-pointer"
+                                                        title={isSec ? "Retirer du secrétariat" : "Définir cette salle comme Secrétariat (exclue des salles d'examen)"}
+                                                    />
+                                                </td>
+                                                <td className="px-2 py-2 text-right">
                                                     <button onClick={() => handleDeleteRoom(r.id)} className="text-rose-400 hover:text-rose-600 p-1 rounded-full hover:bg-rose-50 transition-colors"><Trash2 className="w-4 h-4" /></button>
                                                 </td>
                                             </tr>
-                                        )) : (
-                                            <tr><td colSpan="4" className="text-center py-4 text-slate-400 italic">Aucune salle configurée.</td></tr>
+                                        );}) : (
+                                            <tr><td colSpan="6" className="text-center py-4 text-slate-400 italic">Aucune salle configurée.</td></tr>
                                         )}
                                     </tbody>
                                 </table>
@@ -2443,13 +2857,16 @@
             );
 
             const renderRepartition = () => {
-                const studentsWithoutRoom = students.filter(s => !s.roomId);
-                const studentsWithRoom = students.filter(s => s.roomId);
+                const studentsWithoutRoom = students.filter(s => !s.roomId || !activeRoomIds.has(s.roomId));
+                const studentsWithRoom = students.filter(s => s.roomId && activeRoomIds.has(s.roomId));
+                const totalActiveCapacity = activeRooms.reduce((sum, r) => sum + (parseInt(r.capacity) || 0), 0);
+                const ttStudentsCount = students.filter(s => s.isTT).length;
+                const isCapacityInsufficient = students.length > totalActiveCapacity;
                 
                 return (
                     <div className="space-y-6 animate-fade-in">
                         <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-100 flex flex-col md:flex-row justify-between items-center gap-4">
-                            <div className="flex gap-4">
+                            <div className="flex flex-wrap gap-3">
                                 <div className="flex items-center space-x-2 bg-slate-100 p-1 rounded-lg">
                                     <button onClick={() => setIsAnonymityLocked(!isAnonymityLocked)} className={`p-2 rounded-md transition-colors ${isAnonymityLocked ? 'bg-white shadow text-emerald-600' : 'text-slate-500'}`} title={isAnonymityLocked ? "Anonymat Verrouillé" : "Déverrouillé"}>{isAnonymityLocked ? <Lock className="w-5 h-5" /> : <Unlock className="w-5 h-5" />}</button>
                                     <Button onClick={regenerateAnonymity} disabled={isAnonymityLocked} variant="secondary" className="text-xs">Générer Anonymat</Button>
@@ -2457,7 +2874,10 @@
                                 <Button onClick={distributeStudents} icon={RefreshCw}>Répartition Auto</Button>
                                 <Button onClick={resetDistribution} variant="danger" icon={Trash2}>Tout Vider</Button>
                             </div>
-                            <div className="flex items-center gap-4 text-sm text-slate-600">
+                            <div className="flex flex-wrap items-center gap-4 text-sm text-slate-600">
+                                <span className={`px-2.5 py-1 rounded-lg text-xs font-semibold border ${isCapacityInsufficient ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-sky-50 text-sky-700 border-sky-200'}`}>
+                                    Capacité : {students.length} élève{students.length > 1 ? 's' : ''} ({ttStudentsCount} TT) / {totalActiveCapacity} places
+                                </span>
                                 <span className="flex items-center"><div className="w-3 h-3 rounded-full bg-emerald-500 mr-2"></div>Placés: <strong>{studentsWithRoom.length}</strong></span>
                                 <span className="flex items-center"><div className="w-3 h-3 rounded-full bg-rose-500 mr-2"></div>En attente: <strong>{studentsWithoutRoom.length}</strong></span>
                             </div>
@@ -2481,8 +2901,15 @@
                             </div>
 
                             <div className="lg:col-span-3 bg-slate-50 rounded-xl border border-slate-200 p-4 overflow-y-auto">
+                                {activeRooms.length === 0 ? (
+                                    <div className="h-full flex flex-col items-center justify-center text-slate-400 text-center p-6">
+                                        <LayoutDashboard className="w-10 h-10 mb-2 opacity-40" />
+                                        <p className="font-medium text-slate-600">Aucune salle sélectionnée pour cette session.</p>
+                                        <p className="text-xs mt-1">Cochez les salles souhaitées dans l'onglet <strong>Import</strong>.</p>
+                                    </div>
+                                ) : (
                                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                                    {rooms.map(room => {
+                                    {activeRooms.map(room => {
                                         const occupancy = getRoomOccupancy(room.id); const percentage = Math.round((occupancy / room.capacity) * 100); const isFull = occupancy >= room.capacity; const roomStudents = students.filter(s => s.roomId === room.id);
                                         return (
                                             <div key={room.id} onDragOver={handleDragOver} onDragLeave={handleDragLeave} onDrop={(e) => handleDrop(e, room.id)} className={`bg-white rounded-xl border-2 transition-all ${isFull ? 'border-slate-200' : 'border-dashed border-slate-300 hover:border-sky-400 hover:bg-sky-50'} drop-zone flex flex-col h-64`}>
@@ -2499,6 +2926,7 @@
                                         );
                                     })}
                                 </div>
+                                )}
                             </div>
                         </div>
                     </div>
@@ -2537,9 +2965,16 @@
                                 </div>
 
                                 <div className="md:col-span-2 space-y-4">
-                                    <div className="flex justify-between items-center">
+                                    <div className="flex flex-wrap justify-between items-center gap-2">
                                         <label className="block text-sm font-bold text-slate-700">2. Sélectionner les Correcteurs</label>
-                                        <label className="flex items-center space-x-2 text-xs text-slate-500 cursor-pointer"><input type="checkbox" checked={forceAllTeachersCorrection} onChange={() => setForceAllTeachersCorrection(!forceAllTeachersCorrection)} className="rounded text-sky-500 focus:ring-sky-400"/><span>Afficher tous les professeurs</span></label>
+                                        <div className="flex items-center gap-3">
+                                            {selectedCorrectionSubject && selectedTeachersForCorrection.length > 0 && (
+                                                <button type="button" onClick={() => setSelectedTeachersForCorrection([])} className="text-xs px-2.5 py-1 rounded border border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100 font-medium transition-colors flex items-center gap-1">
+                                                    <RotateCcw className="w-3 h-3" /> Tout décocher ({selectedTeachersForCorrection.length})
+                                                </button>
+                                            )}
+                                            <label className="flex items-center space-x-2 text-xs text-slate-500 cursor-pointer"><input type="checkbox" checked={forceAllTeachersCorrection} onChange={() => setForceAllTeachersCorrection(!forceAllTeachersCorrection)} className="rounded text-sky-500 focus:ring-sky-400"/><span>Afficher tous les professeurs</span></label>
+                                        </div>
                                     </div>
                                     
                                     {selectedCorrectionSubject ? (
@@ -2667,14 +3102,28 @@
                         {activeTab === 'config' && renderConfig()}
                         {activeTab === 'data' && renderData()}
                         {activeTab === 'repartition' && renderRepartition()}
-                        {activeTab === 'surveillance' && <SurveillancePanel subjects={subjects} rooms={rooms} teachers={teachers} students={students} assignments={surveillanceAssignments} onAssignmentChange={(k, v) => setSurveillanceAssignments(prev => ({...prev, [k]: v}))} customSlots={customSurveillanceSlots} onCustomSlotsChange={handleCustomSlotsChange} onDeleteSlotAssignment={handleDeleteSlotAssignment} schoolConfig={schoolConfig} mode={surveillanceMode} setMode={setSurveillanceMode} />}
-                        {activeTab === 'annexes' && <AnnexesPanel subjects={subjects} rooms={rooms} teachers={teachers} corridorAssignments={corridorAssignments} verifierAssignments={verifierAssignments} reserveAssignments={reserveAssignments} onCorridorChange={(k, v) => setCorridorAssignments(prev => ({...prev, [k]: v}))} onVerifierChange={(k, v) => setVerifierAssignments(prev => ({...prev, [k]: v}))} onReserveChange={(k, v) => setReserveAssignments(prev => ({...prev, [k]: v}))} />}
+                        {activeTab === 'surveillance' && <SurveillancePanel subjects={subjects} rooms={activeRooms} allRooms={rooms} teachers={teachers} students={students} assignments={surveillanceAssignments} onAssignmentChange={(k, v) => setSurveillanceAssignments(prev => ({...prev, [k]: v}))} customSlots={customSurveillanceSlots} onCustomSlotsChange={handleCustomSlotsChange} onDeleteSlotAssignment={handleDeleteSlotAssignment} schoolConfig={schoolConfig} mode={surveillanceMode} setMode={setSurveillanceMode} corridorAssignments={corridorAssignments} verifierAssignments={verifierAssignments} reserveAssignments={reserveAssignments} secretariatAssignments={secretariatAssignments} />}
+                        {activeTab === 'annexes' && <AnnexesPanel subjects={subjects} rooms={activeRooms} allRooms={rooms} teachers={teachers} students={students} surveillanceAssignments={surveillanceAssignments} customSurveillanceSlots={customSurveillanceSlots} surveillanceMode={surveillanceMode} secretariatAssignments={secretariatAssignments} corridorAssignments={corridorAssignments} verifierAssignments={verifierAssignments} reserveAssignments={reserveAssignments} onCorridorChange={(k, v) => setCorridorAssignments(prev => ({...prev, [k]: v}))} onVerifierChange={(subId, ids) => setVerifierAssignments(prev => { const next = { ...prev }; Object.keys(next).forEach(k => { if (k.startsWith(`${subId}-`)) delete next[k]; }); next[`${subId}-secretariat`] = ids; return next; })} onReserveChange={(subId, ids) => setReserveAssignments(prev => { const next = { ...prev }; Object.keys(next).forEach(k => { if (k.startsWith(`${subId}-`)) delete next[k]; }); next[`${subId}-secretariat`] = ids; return next; })} onClearSubjectVerifiers={(subId) => setVerifierAssignments(prev => { const next = { ...prev }; Object.keys(next).forEach(k => { if (k.startsWith(`${subId}-`)) delete next[k]; }); return next; })} onClearSubjectReserves={(subId) => setReserveAssignments(prev => { const next = { ...prev }; Object.keys(next).forEach(k => { if (k.startsWith(`${subId}-`)) delete next[k]; }); return next; })} />}
                         {activeTab === 'secretariat' && <SecretariatPanel subjects={subjects} rooms={rooms} teachers={teachers} assignments={secretariatAssignments} onAssignmentChange={(sid, data) => setSecretariatAssignments(prev => ({...prev, [sid]: data}))} secretariatMode={secretariatMode} setSecretariatMode={setSecretariatMode} secretariatTextBlanc={secretariatTextBlanc} setSecretariatTextBlanc={setSecretariatTextBlanc} secretariatTextFinal={secretariatTextFinal} setSecretariatTextFinal={setSecretariatTextFinal} />}
                         {activeTab === 'correction' && renderCorrection()}
                         {activeTab === 'documents' && renderDocuments()}
                         {activeTab === 'help' && <HelpPanel />}
                     </main>
-                    <footer className="bg-white border-t py-8 text-center text-slate-400 text-sm">LOGI-DNB BLANC V17 proposé par Yannis CHRISTON à l'aide de l'IA Générative</footer>
+                    <footer className="bg-white border-t py-8 text-center text-slate-500 text-sm space-y-2 px-4">
+                        <p className="font-semibold text-slate-600">Version V17 | Yannis CHRISTON 2027</p>
+                        <p>Le logiciel respecte la RGPD et a été développé grâce à l'IA générative.</p>
+                        <p>
+                            Retrouve la suite PerdirFormance sur :{' '}
+                            <a
+                                href="https://perdirformance.forge.apps.education.fr/portail/"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-sky-600 hover:text-sky-700 font-medium underline underline-offset-2"
+                            >
+                                https://perdirformance.forge.apps.education.fr/portail/
+                            </a>
+                        </p>
+                    </footer>
                 </div>
             );
         };
