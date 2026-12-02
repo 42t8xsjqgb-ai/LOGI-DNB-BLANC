@@ -185,13 +185,23 @@
             const ttEnd = s + ttDuration; return `${standardStart} - ${minutesToTime(ttEnd)}`;
         };
 
+        const normalizeFrenchDateString = (str) => {
+            if (!str || typeof str !== 'string') return str || "";
+            return str
+                .replace(/DéCembre/g, 'Décembre')
+                .replace(/FéVrier/g, 'Février')
+                .replace(/AoÛt/g, 'Août');
+        };
+
         const formatDateToFrenchString = (isoDate) => {
             if (!isoDate) return "";
             const [year, month, day] = isoDate.split('-').map(Number);
             const date = new Date(year, month - 1, day, 12, 0, 0); 
             const options = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
             let str = date.toLocaleDateString('fr-FR', options);
-            return str.replace(/\b\w/g, l => l.toUpperCase());
+            return normalizeFrenchDateString(
+                str.replace(/(^|\s)([a-zàâäéèêëîïôöùûüç])/gi, (match, sep, char) => sep + char.toUpperCase())
+            );
         };
 
         const parseFrenchStringToIso = (dateStr) => {
@@ -968,7 +978,7 @@
                     const loadedTeachers = Array.isArray(data.teachers) ? data.teachers : [];
                     setTeachers(loadedTeachers.map(t => ({ ...t, id: t.id || `prof-migrated-${Math.random().toString(36).substr(2, 9)}`, lastname: t.lastname || t.nom || "Professeur", firstname: t.firstname || t.prenom || "", civ: t.civ || "", subject: t.subject || t.discipline || t.matiere || 'Non défini' })));
                     if (data.subjects && Array.isArray(data.subjects) && data.subjects.length > 0) {
-                        setSubjects(data.subjects.map(s => ({ ...s, id: parseInt(s.id) || s.id || Date.now(), name: s.name || "Épreuve", date: s.date || "", time: s.time || "00:00 - 00:00", timeTT: s.timeTT || s.time || "00:00 - 00:00", disciplines: Array.isArray(s.disciplines) ? s.disciplines : [] })));
+                        setSubjects(data.subjects.map(s => ({ ...s, id: parseInt(s.id) || s.id || Date.now(), name: s.name || "Épreuve", date: normalizeFrenchDateString(s.date || ""), time: s.time || "00:00 - 00:00", timeTT: s.timeTT || s.time || "00:00 - 00:00", disciplines: Array.isArray(s.disciplines) ? s.disciplines : [] })));
                     }
                     setTeacherAssignments(data.teacherAssignments || {}); setSurveillanceAssignments(data.surveillanceAssignments || {}); setCustomSurveillanceSlots(data.customSurveillanceSlots || {}); setSecretariatAssignments(data.secretariatAssignments || {}); setCorridorAssignments(data.corridorAssignments || {}); setVerifierAssignments(data.verifierAssignments || {}); setReserveAssignments(data.reserveAssignments || {});
                     if (data.surveillanceMode) setSurveillanceMode(data.surveillanceMode);
@@ -1629,7 +1639,9 @@
 
             const generatePDF = (docType) => {
                 const { jsPDF } = window.jspdf;
-                const doc = new jsPDF();
+                const doc = docType === 'pochettes_a3'
+                    ? new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a3' })
+                    : new jsPDF();
                 const pageWidth = doc.internal.pageSize.width;
                 const pageHeight = doc.internal.pageSize.height;
                 
@@ -1902,7 +1914,7 @@
                     });
                     doc.save("listes_emargement.pdf");
                 }
-                else if (docType === 'etiquettes_anonymat' || docType === 'etiquettes_table_amenagements' || docType === 'etiquettes_copies_pdf' || docType === 'pochettes' || docType === 'convocations' || docType === 'convocations_surveillants' || docType === 'convocations_aesh' || docType === 'convocations_aide_humaine' || docType === 'listes_correction_detail' || docType === 'listes_correction_global' || docType === 'plans_salle' || docType === 'plans_salle_simplifie' || docType === 'convocations_recap_missions') {
+                else if (docType === 'etiquettes_anonymat' || docType === 'etiquettes_table_amenagements' || docType === 'etiquettes_copies_pdf' || docType === 'pochettes' || docType === 'pochettes_a3' || docType === 'convocations' || docType === 'convocations_surveillants' || docType === 'convocations_aesh' || docType === 'convocations_aide_humaine' || docType === 'listes_correction_detail' || docType === 'listes_correction_global' || docType === 'plans_salle' || docType === 'plans_salle_simplifie' || docType === 'convocations_recap_missions') {
                     if (docType === 'etiquettes_anonymat' || docType === 'etiquettes_table_amenagements') {
                         let w = 105; let h = 35; let gapX = 0; let gapY = 0; let xStart = 0; let yStart = 8.5; let col = 0, row = 0; const itemsPerPage = 16; doc.setFontSize(10);
                         students.filter(s => s.roomId).forEach((s, i) => {
@@ -1938,8 +1950,13 @@
                             doc.text(`Effectif : ${roomStudents.length}`, 14, doc.lastAutoTable.finalY + 10); doc.text(`Signature :`, 130, doc.lastAutoTable.finalY + 10);
                         });
                         doc.save(docType === 'plans_salle_simplifie' ? "plans_de_salle_affichage.pdf" : "plans_de_salle.pdf");
-                } else if (docType === 'pochettes') {
+                } else if (docType === 'pochettes' || docType === 'pochettes_a3') {
                      let isFirstPage = true;
+                     const isA3 = docType === 'pochettes_a3';
+                     const offsetX = isA3 ? pageWidth / 2 : 0;
+                     const panelWidth = isA3 ? pageWidth / 2 : pageWidth;
+                     const centerX = offsetX + panelWidth / 2;
+
                      subjects.forEach((subject) => {
                         activeRooms.forEach((room) => {
                             const roomStudentsCount = students.filter(s => s.roomId === room.id).length;
@@ -1947,27 +1964,27 @@
                             if (!isFirstPage) doc.addPage();
                             isFirstPage = false;
 
-                            doc.rect(10, 10, pageWidth - 20, doc.internal.pageSize.height - 20);
+                            doc.rect(offsetX + 10, 10, panelWidth - 20, pageHeight - 20);
                             if (schoolConfig.logoUrl) { 
                                 try { 
                                     const logo = getLogoDims(80, 50);
                                     const imgFormat = getFormatFromBase64(schoolConfig.logoUrl);
-                                    doc.addImage(schoolConfig.logoUrl, imgFormat, 15, 15, logo.w, logo.h); 
+                                    doc.addImage(schoolConfig.logoUrl, imgFormat, offsetX + 15, 15, logo.w, logo.h); 
                                 } catch (e) { } 
                             }
-                            doc.setFontSize(24); doc.text(schoolConfig.name, pageWidth/2, 75, {align: 'center'});
-                            doc.setFontSize(40); doc.setFont("helvetica", "bold"); doc.text((schoolConfig.sessionName || "DNB 2025").toUpperCase(), pageWidth/2, 100, {align: 'center'});
-                            doc.setFontSize(20); doc.text(`Salle : ${room.name}`, pageWidth/2, 125, {align: 'center'});
+                            doc.setFontSize(24); doc.text(schoolConfig.name, centerX, 75, {align: 'center'});
+                            doc.setFontSize(40); doc.setFont("helvetica", "bold"); doc.text((schoolConfig.sessionName || "DNB 2025").toUpperCase(), centerX, 100, {align: 'center'});
+                            doc.setFontSize(20); doc.text(`Salle : ${room.name}`, centerX, 125, {align: 'center'});
                             const subName = (subject.disciplines && subject.disciplines.length > 0) ? `${subject.name} (${subject.disciplines.join(' - ')})` : subject.name;
-                            doc.rect(30, 140, pageWidth - 60, 60); doc.setFontSize(18);
-                            doc.text(`Discipline : ${subName}`, pageWidth/2, 155, {align: 'center'});
-                            doc.text(`Date : ${subject.date}`, pageWidth/2, 170, {align: 'center'});
+                            doc.rect(offsetX + 30, 140, panelWidth - 60, 60); doc.setFontSize(18);
+                            doc.text(`Discipline : ${subName}`, centerX, 155, {align: 'center'});
+                            doc.text(`Date : ${normalizeFrenchDateString(subject.date)}`, centerX, 170, {align: 'center'});
                             
                             const hasTT = students.some(s => s.roomId === room.id && s.isTT);
                             const displayTime = hasTT && subject.timeTT ? subject.timeTT : subject.time;
-                            doc.text(`Horaire : ${displayTime}`, pageWidth/2, 185, {align: 'center'});
+                            doc.text(`Horaire : ${displayTime}`, centerX, 185, {align: 'center'});
                             
-                            doc.setFontSize(16); doc.text(`Nombre de candidats : ${roomStudentsCount} (Présents : ........)`, 40, 220); 
+                            doc.setFontSize(16); doc.text(`Nombre de candidats : ${roomStudentsCount} (Présents : ........)`, offsetX + 40, 220); 
                             
                             let uniqueIds = new Set();
                             Object.keys(surveillanceAssignments).forEach(key => {
@@ -1985,11 +2002,11 @@
                             const surv2 = surveillantNames[1] || ".....................................";
                             
                             doc.setFontSize(16); doc.setFont("helvetica", "normal");
-                            doc.text(`Surveillant 1 : ${surv1}`, 40, 240);
-                            doc.text(`Surveillant 2 : ${surv2}`, 40, 250);
+                            doc.text(`Surveillant 1 : ${surv1}`, offsetX + 40, 240);
+                            doc.text(`Surveillant 2 : ${surv2}`, offsetX + 40, 250);
                         });
                     });
-                    doc.save("etiquettes_pochettes.pdf");
+                    doc.save(isA3 ? "pochettes_copies_A3_pliable.pdf" : "etiquettes_pochettes.pdf");
                 } else if (docType === 'etiquettes_copies_pdf') {
                         const w = 105; const h = 35; const xStart = 0; const yStart = 8.5; const itemsPerPage = 16;
                         subjects.forEach((subject, sIdx) => {
@@ -2314,7 +2331,8 @@
                             { id: 'plans_salle_simplifie', label: "Plans de Salle (Simplifié)", icon: LayoutDashboard, desc: "Sans N° ni TT pour le public." },
                             { id: 'emargement', label: "Listes d'Émargement", icon: FileSpreadsheet, desc: "Feuilles de signatures standards." },
                             { id: 'emargement_tt', label: "Émargement (Mention TT)", icon: FileSpreadsheet, desc: "Colonne TT pour vérifier les aménagements." },
-                            { id: 'pochettes', label: "Pochettes de Copies", icon: FileText, desc: "Étiquettes pour les enveloppes." },
+                            { id: 'pochettes', label: "Pochettes de Copies", icon: FileText, desc: "Étiquettes pour les enveloppes (Format A4)." },
+                            { id: 'pochettes_a3', label: "Pochettes de Copies (A3)", icon: FileText, desc: "Impression A3 paysage (contenu à droite, prêt à plier)." },
                             { id: 'listes_correction_global', label: "Listes de Contrôle (Correction)", icon: List, desc: "Génère les listes pour TOUTES les épreuves." },
                             { id: 'etiquettes_copies_individuelles', label: "Étiquettes Copies (Excel)", icon: FileSpreadsheet, desc: "Fichier Excel pour publipostage." },
                             { id: 'etiquettes_copies_pdf', label: "Étiquettes Copies (PDF)", icon: Printer, desc: "Format 105x35mm." },
@@ -2524,7 +2542,7 @@
                                         <div className="md:col-span-2">
                                             <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">Date</label>
                                             <input type="date" value={parseFrenchStringToIso(subject.date)} onChange={(e) => handleDateChange(subject.id, e.target.value)} className="w-full p-2 border rounded text-sm focus:ring-2 focus:ring-sky-200 outline-none cursor-pointer" />
-                                            <div className="text-[10px] text-slate-400 mt-0.5 truncate pl-1">{subject.date || "Sélectionnez une date"}</div>
+                                            <div className="text-[10px] text-slate-400 mt-0.5 truncate pl-1">{normalizeFrenchDateString(subject.date) || "Sélectionnez une date"}</div>
                                         </div>
                                         <div className="md:col-span-3">
                                             <label className="block text-[10px] uppercase font-bold text-slate-400 mb-1">Horaire (Standard)</label>
